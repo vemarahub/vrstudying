@@ -9,16 +9,25 @@ const SKILL_DISPLAY: Record<string, { emoji: string; bg: string; border: string;
   getallen:  { emoji: "🔢", bg: "bg-blue-50",   border: "border-blue-200",   accent: "blue" },
   optellen:  { emoji: "➕", bg: "bg-violet-50",  border: "border-violet-200",  accent: "violet" },
   tafels:    { emoji: "✖️",  bg: "bg-purple-50",  border: "border-purple-200",  accent: "purple" },
+  delen:     { emoji: "➗", bg: "bg-fuchsia-50", border: "border-fuchsia-200", accent: "fuchsia" },
+  reeksen:   { emoji: "🔄", bg: "bg-cyan-50",    border: "border-cyan-200",    accent: "cyan" },
+  schatten:  { emoji: "🎯", bg: "bg-lime-50",    border: "border-lime-200",    accent: "lime" },
   meter:     { emoji: "📏", bg: "bg-green-50",   border: "border-green-200",   accent: "green" },
   kilogram:  { emoji: "⚖️",  bg: "bg-teal-50",    border: "border-teal-200",    accent: "teal" },
   uren:      { emoji: "🕐", bg: "bg-orange-50",  border: "border-orange-200",  accent: "orange" },
   geld:      { emoji: "💰", bg: "bg-amber-50",   border: "border-amber-200",   accent: "amber" },
+  vormen:    { emoji: "🔷", bg: "bg-sky-50",     border: "border-sky-200",     accent: "sky" },
+  tabellen:  { emoji: "📊", bg: "bg-indigo-50",  border: "border-indigo-200",  accent: "indigo" },
+  begrijpend:{ emoji: "📖", bg: "bg-rose-50",    border: "border-rose-200",    accent: "rose" },
+  woordenschat:{ emoji: "📚", bg: "bg-yellow-50", border: "border-yellow-200", accent: "yellow" },
 };
 
 const SPELLING_DISPLAY = { emoji: "✏️", bg: "bg-pink-50", border: "border-pink-200", accent: "pink" };
 
 function getDisplay(skillNameNl: string, domainId: string) {
   if (domainId === "spelling") return SPELLING_DISPLAY;
+  if (domainId === "lezen") return SKILL_DISPLAY["begrijpend"] || SPELLING_DISPLAY;
+  if (domainId === "woordenschat") return SKILL_DISPLAY["woordenschat"] || SPELLING_DISPLAY;
   for (const [key, val] of Object.entries(SKILL_DISPLAY)) {
     if (skillNameNl.toLowerCase().includes(key)) return val;
   }
@@ -159,6 +168,31 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
           </div>
         </section>
       ))}
+
+      {/* CITO Oefentoets */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+          <span className="text-2xl">📝</span>
+          CITO Oefentoets
+        </h2>
+        <div className="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-5 space-y-4">
+          <p className="text-base text-indigo-800 leading-relaxed">
+            Oefen voor de CITO M4-toets met een echte oefentoets van 40 vragen.
+          </p>
+          <div className="grid grid-cols-3 gap-3">
+            {[1, 2, 3].map((n) => (
+              <Link
+                key={n}
+                href={`/practice/toets?child=${childId}&exam=${n}`}
+                className="flex flex-col items-center gap-1.5 py-3 rounded-xl bg-white/80 border border-white text-slate-700 font-semibold text-base hover:bg-white hover:shadow-md transition active:scale-[0.97]"
+              >
+                <span className="text-lg">📋</span>
+                Toets {n}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <div className="pt-4 text-center">
         <Link

@@ -107,6 +107,15 @@ function generateQuestion(skill: Record<string, string>, seed: number) {
   if (skill.domain_id === "spelling") {
     return generateSpellingQuestion(rand, skill.id, skill.name_nl);
   }
+  if (skill.domain_id === "lezen") {
+    return generateLezenQuestion(rand, skill.id);
+  }
+  if (skill.domain_id === "woordenschat") {
+    return generateWoordenschatQuestion(rand, skill.id);
+  }
+  if (skill.domain_id === "verbanden") {
+    return generateVerbandenQuestion(rand, skill.id, skill.name_nl);
+  }
   return generateRekenenQuestion(rand, skill.id, skill.name_nl);
 }
 
@@ -217,6 +226,86 @@ function generateRekenenQuestion(rand: () => number, skillId: string, skillName:
       return { skill_id: skillId, question: `Je koopt iets van €${a} en iets van €${b}. Hoeveel moet je betalen?`, correct_answer: String(total), options, explanation: `€${a} + €${b} = €${total}`, type: "multiple_choice" };
     }
   }
+  if (skillName.includes("Delen")) {
+    const divisors = [2, 3, 4, 5, 10];
+    const divisor = divisors[randInt(rand, 0, divisors.length - 1)];
+    const quotient = randInt(rand, 2, Math.floor(50 / divisor));
+    const dividend = divisor * quotient;
+    const variant = randInt(rand, 0, 2);
+    if (variant === 0) {
+      const items = ["snoepjes", "stickers", "koekjes", "knikkers", "potloden"];
+      const item = items[randInt(rand, 0, items.length - 1)];
+      const options = shuffleWithCorrect(rand, String(quotient), uniqueDistractors(rand, quotient, Math.max(1, quotient - 3), quotient + 3, 3));
+      return { skill_id: skillId, question: `${dividend} ${item} verdelen over ${divisor} kinderen. Hoeveel krijgt elk kind?`, correct_answer: String(quotient), options, explanation: `${dividend} ÷ ${divisor} = ${quotient}`, type: "multiple_choice" };
+    } else if (variant === 1) {
+      const options = shuffleWithCorrect(rand, String(quotient), uniqueDistractors(rand, quotient, Math.max(1, quotient - 3), quotient + 3, 3));
+      return { skill_id: skillId, question: `${dividend} ÷ ${divisor} = ?`, correct_answer: String(quotient), options, explanation: `${dividend} ÷ ${divisor} = ${quotient}`, type: "multiple_choice" };
+    } else {
+      const options = shuffleWithCorrect(rand, String(divisor), uniqueDistractors(rand, divisor, Math.max(1, divisor - 2), divisor + 3, 3));
+      return { skill_id: skillId, question: `${dividend} ÷ ? = ${quotient}`, correct_answer: String(divisor), options, explanation: `${dividend} ÷ ${divisor} = ${quotient}`, type: "multiple_choice" };
+    }
+  }
+  if (skillName.includes("Reeksen")) {
+    const steps = [2, 3, 5, 10, -2, -5, -10];
+    const step = steps[randInt(rand, 0, steps.length - 1)];
+    const len = randInt(rand, 4, 5);
+    let start: number;
+    if (step > 0) {
+      start = randInt(rand, 1, 20);
+    } else {
+      start = randInt(rand, 50, 100);
+    }
+    const seq: number[] = [];
+    for (let i = 0; i < len; i++) seq.push(start + i * step);
+    const answer = start + len * step;
+    if (answer < 0 || answer > 200) {
+      const a2 = randInt(rand, 1, 20);
+      const b2 = randInt(rand, 1, 20);
+      const ans = a2 + b2;
+      const opts = shuffleWithCorrect(rand, String(ans), uniqueDistractors(rand, ans, Math.max(1, ans - 5), ans + 5, 3));
+      return { skill_id: skillId, question: `${a2} + ${b2} = ?`, correct_answer: String(ans), options: opts, explanation: `${a2} + ${b2} = ${ans}`, type: "multiple_choice" };
+    }
+    const seqStr = seq.join(", ");
+    const options = shuffleWithCorrect(rand, String(answer), uniqueDistractors(rand, answer, Math.max(0, answer - Math.abs(step) * 2), answer + Math.abs(step) * 2, 3));
+    const direction = step > 0 ? `+${step}` : `${step}`;
+    return { skill_id: skillId, question: `${seqStr}, ? Welk getal komt hierna?`, correct_answer: String(answer), options, explanation: `De reeks gaat steeds ${direction}. ${seq[seq.length - 1]} ${step > 0 ? "+" : "−"} ${Math.abs(step)} = ${answer}.`, type: "multiple_choice" };
+  }
+  if (skillName.includes("Schatten")) {
+    const variant = randInt(rand, 0, 1);
+    if (variant === 0) {
+      const num = randInt(rand, 11, 99);
+      const rounded = Math.round(num / 10) * 10;
+      const options = shuffleWithCorrect(rand, String(rounded), uniqueDistractors(rand, rounded, Math.max(0, rounded - 20), rounded + 20, 3));
+      return { skill_id: skillId, question: `Rond ${num} af naar het dichtstbijzijnde tiental.`, correct_answer: String(rounded), options, explanation: `${num} afgerond is ${rounded}.`, type: "multiple_choice" };
+    } else {
+      const a = randInt(rand, 11, 55);
+      const b = randInt(rand, 11, 44);
+      const exact = a + b;
+      const estimate = Math.round(exact / 10) * 10;
+      const options = shuffleWithCorrect(rand, String(estimate), uniqueDistractors(rand, estimate, Math.max(10, estimate - 20), estimate + 20, 3));
+      return { skill_id: skillId, question: `${a} + ${b} is ongeveer ...?`, correct_answer: String(estimate), options, explanation: `${a} + ${b} = ${exact}, dat is ongeveer ${estimate}.`, type: "multiple_choice" };
+    }
+  }
+  if (skillName.includes("Vormen") || skillName.includes("symmetrie")) {
+    const shapes: Array<{ q: string; a: string; d: string[]; e: string }> = [
+      { q: "Hoeveel hoeken heeft een driehoek?", a: "3", d: ["2", "4", "5"], e: "Een driehoek heeft 3 hoeken." },
+      { q: "Hoeveel zijden heeft een vierkant?", a: "4", d: ["3", "5", "6"], e: "Een vierkant heeft 4 gelijke zijden." },
+      { q: "Welke vorm heeft 4 gelijke zijden?", a: "vierkant", d: ["rechthoek", "driehoek", "cirkel"], e: "Een vierkant heeft 4 gelijke zijden." },
+      { q: "Hoeveel hoeken heeft een cirkel?", a: "0", d: ["1", "2", "4"], e: "Een cirkel heeft geen hoeken." },
+      { q: "Hoeveel zijden heeft een rechthoek?", a: "4", d: ["3", "5", "6"], e: "Een rechthoek heeft 4 zijden (2 lange en 2 korte)." },
+      { q: "Welke vorm is rond?", a: "cirkel", d: ["vierkant", "driehoek", "rechthoek"], e: "Een cirkel is rond." },
+      { q: "Hoeveel zijden heeft een zeshoek?", a: "6", d: ["4", "5", "8"], e: "Een zeshoek heeft 6 zijden." },
+      { q: "Welke vorm heeft 3 zijden?", a: "driehoek", d: ["vierkant", "cirkel", "rechthoek"], e: "Een driehoek heeft 3 zijden." },
+      { q: "Een vlinder is symmetrisch. Hoeveel lijnen van symmetrie heeft hij?", a: "1", d: ["0", "2", "4"], e: "Een vlinder heeft 1 lijn van symmetrie (in het midden)." },
+      { q: "Welke letter is symmetrisch: A of F?", a: "A", d: ["F", "allebei", "geen van beide"], e: "De letter A heeft een lijn van symmetrie in het midden." },
+    ];
+    const item = shapes[randInt(rand, 0, shapes.length - 1)];
+    const options = shuffleArray(rand, [item.a, ...item.d]);
+    return { skill_id: skillId, question: item.q, correct_answer: item.a, options, explanation: item.e, type: "multiple_choice" };
+  }
+  if (skillName.includes("Tabellen") || skillName.includes("grafieken")) {
+    return generateTabellenQuestion(rand, skillId);
+  }
   // Fallback
   const a = randInt(rand, 1, 20);
   const b = randInt(rand, 1, 20);
@@ -276,6 +365,32 @@ function generateSpellingQuestion(rand: () => number, skillId: string, skillName
       { q: "Is 'lo-pen' een open of gesloten lettergreep?", a: "open (lo eindigt op een klinker)", d: ["gesloten"], e: "Lo- eindigt op de klinker 'o', dus het is een open lettergreep." },
       { q: "Is 'kat-ten' een open of gesloten lettergreep?", a: "gesloten (kat eindigt op een medeklinker)", d: ["open"], e: "Kat- eindigt op de medeklinker 't', dus het is een gesloten lettergreep." },
     ],
+    "Meervouden": [
+      { q: "Wat is het meervoud van 'boek'?", a: "boeken", d: ["boeks", "boekken", "boek's"], e: "Boek → boeken (meervoud met -en)." },
+      { q: "Wat is het meervoud van 'auto'?", a: "auto's", d: ["autos", "autoen", "auto'en"], e: "Auto → auto's (na een klinker komt -'s)." },
+      { q: "Wat is het meervoud van 'tafel'?", a: "tafels", d: ["tafelen", "tafellen", "tafel's"], e: "Tafel → tafels (meervoud met -s)." },
+      { q: "Wat is het meervoud van 'kat'?", a: "katten", d: ["kats", "katen", "kat's"], e: "Kat → katten (korte klank, dubbele medeklinker + en)." },
+      { q: "Wat is het meervoud van 'foto'?", a: "foto's", d: ["fotos", "fotoen", "foto'en"], e: "Foto → foto's (na een klinker komt -'s)." },
+      { q: "Wat is het meervoud van 'stoel'?", a: "stoelen", d: ["stoels", "stoellen", "stoel's"], e: "Stoel → stoelen (meervoud met -en)." },
+      { q: "Wat is het meervoud van 'jongen'?", a: "jongens", d: ["jongenen", "jongenen", "jongen's"], e: "Jongen → jongens (meervoud met -s)." },
+    ],
+    "Samengestelde woorden": [
+      { q: "Welk woord is samengesteld?", a: "zonnebloem", d: ["bloemen", "zonnig", "bloei"], e: "Zonnebloem = zon + bloem, twee woorden samen." },
+      { q: "Welke twee woorden zitten in 'schooltas'?", a: "school + tas", d: ["scho + oltas", "schoo + ltas", "sch + ooltas"], e: "Schooltas = school + tas." },
+      { q: "Welk woord is samengesteld?", a: "voetbal", d: ["voeten", "ballen", "trappen"], e: "Voetbal = voet + bal, twee woorden samen." },
+      { q: "Welke twee woorden zitten in 'regenboog'?", a: "regen + boog", d: ["reg + enboog", "rege + nboog", "regenb + oog"], e: "Regenboog = regen + boog." },
+      { q: "Welk woord is samengesteld?", a: "huisdeur", d: ["huizen", "deuren", "binnen"], e: "Huisdeur = huis + deur, twee woorden samen." },
+      { q: "Welke twee woorden zitten in 'tandpasta'?", a: "tand + pasta", d: ["tan + dpasta", "tand + asta", "tandp + asta"], e: "Tandpasta = tand + pasta." },
+    ],
+    "Werkwoordspelling": [
+      { q: "Ik loop. Jij ...?", a: "loopt", d: ["loop", "lopen", "loopen"], e: "Jij loopt. Stam (loop) + t." },
+      { q: "Wij fietsen. Hij ...?", a: "fietst", d: ["fietsen", "fiets", "fietste"], e: "Hij fietst. Stam (fiets) + t." },
+      { q: "Ik werk. Wij ...?", a: "werken", d: ["werkt", "werk", "werkken"], e: "Wij werken. Het hele werkwoord." },
+      { q: "Hij leest. Ik ...?", a: "lees", d: ["leest", "lezen", "leezen"], e: "Ik lees. Bij 'ik' gebruik je de stam." },
+      { q: "Ik ren. Jij ...?", a: "rent", d: ["ren", "rennen", "rend"], e: "Jij rent. Stam (ren) + t." },
+      { q: "Zij tekent. Wij ...?", a: "tekenen", d: ["tekent", "teken", "tekenne"], e: "Wij tekenen. Het hele werkwoord." },
+      { q: "Wij spelen. Hij ...?", a: "speelt", d: ["spelen", "speel", "speeld"], e: "Hij speelt. Stam (speel) + t." },
+    ],
   };
 
   let items: Array<{ q: string; a: string; d: string[]; e: string }> = [];
@@ -300,6 +415,89 @@ function generateSpellingQuestion(rand: () => number, skillId: string, skillName
     explanation: item.e,
     type: "multiple_choice",
   };
+}
+
+function generateTabellenQuestion(rand: () => number, skillId: string): { skill_id: string; question: string; correct_answer: string; options: string[]; explanation: string; type: string } {
+  const names = ["Anna", "Ben", "Cas", "Daan", "Eva", "Fay", "Gijs", "Hanna"];
+  const itemTypes = [
+    { nl: "boeken", unit: "" },
+    { nl: "stickers", unit: "" },
+    { nl: "punten", unit: "" },
+    { nl: "appels", unit: "" },
+    { nl: "doelpunten", unit: "" },
+  ];
+  const picked = itemTypes[randInt(rand, 0, itemTypes.length - 1)];
+  const count = 3;
+  const usedNames: string[] = [];
+  const values: number[] = [];
+  for (let i = 0; i < count; i++) {
+    let n: string;
+    do { n = names[randInt(rand, 0, names.length - 1)]; } while (usedNames.includes(n));
+    usedNames.push(n);
+    values.push(randInt(rand, 2, 12));
+  }
+  const tableStr = usedNames.map((n, i) => `${n}: ${values[i]} ${picked.nl}`).join(", ");
+  const variant = randInt(rand, 0, 2);
+  if (variant === 0) {
+    const maxVal = Math.max(...values);
+    const maxIdx = values.indexOf(maxVal);
+    const answer = usedNames[maxIdx];
+    const options = shuffleArray(rand, usedNames);
+    return { skill_id: skillId, question: `${tableStr}. Wie heeft de meeste ${picked.nl}?`, correct_answer: answer, options, explanation: `${answer} heeft ${maxVal} ${picked.nl}, dat is de meeste.`, type: "multiple_choice" };
+  } else if (variant === 1) {
+    const total = values.reduce((s, v) => s + v, 0);
+    const options = shuffleWithCorrect(rand, String(total), uniqueDistractors(rand, total, Math.max(1, total - 5), total + 5, 3));
+    return { skill_id: skillId, question: `${tableStr}. Hoeveel ${picked.nl} hebben ze samen?`, correct_answer: String(total), options, explanation: `${values.join(" + ")} = ${total}`, type: "multiple_choice" };
+  } else {
+    const diff = Math.abs(values[0] - values[1]);
+    const options = shuffleWithCorrect(rand, String(diff), uniqueDistractors(rand, diff, Math.max(0, diff - 3), diff + 3, 3));
+    return { skill_id: skillId, question: `${tableStr}. Hoeveel ${picked.nl} meer heeft ${values[0] >= values[1] ? usedNames[0] : usedNames[1]} dan ${values[0] >= values[1] ? usedNames[1] : usedNames[0]}?`, correct_answer: String(diff), options, explanation: `${Math.max(values[0], values[1])} - ${Math.min(values[0], values[1])} = ${diff}`, type: "multiple_choice" };
+  }
+}
+
+function generateLezenQuestion(rand: () => number, skillId: string): { skill_id: string; question: string; correct_answer: string; options: string[]; explanation: string; type: string } {
+  const passages: Array<{ text: string; q: string; a: string; d: string[]; e: string }> = [
+    { text: "Tim gaat naar school. Hij pakt zijn tas en fiets. Onderweg ziet hij zijn vriend Sem. Samen fietsen ze naar school.", q: "Hoe gaat Tim naar school?", a: "Met de fiets", d: ["Lopend", "Met de bus", "Met de auto"], e: "Tim pakt zijn fiets en ze fietsen samen." },
+    { text: "Lisa heeft een hond. De hond heet Boef. Elke dag gaat Lisa met Boef wandelen in het park. Boef vindt het leuk om met een bal te spelen.", q: "Waar wandelt Lisa met Boef?", a: "In het park", d: ["Op straat", "In het bos", "Op het strand"], e: "In de tekst staat: 'wandelen in het park'." },
+    { text: "Het regent buiten. Mees kan niet buiten spelen. Hij pakt zijn puzzel en gaat aan tafel zitten. Na een uur is de puzzel klaar.", q: "Waarom kan Mees niet buiten spelen?", a: "Omdat het regent", d: ["Omdat hij ziek is", "Omdat het donker is", "Omdat hij straf heeft"], e: "In de tekst staat: 'Het regent buiten. Mees kan niet buiten spelen.'" },
+    { text: "Oma bakt een taart. Ze gebruikt eieren, bloem en suiker. De taart moet een uur in de oven. Daarna mag iedereen een stukje.", q: "Wat gebruikt oma niet voor de taart?", a: "Boter", d: ["Eieren", "Bloem", "Suiker"], e: "Oma gebruikt eieren, bloem en suiker. Boter wordt niet genoemd." },
+    { text: "De klas gaat op schoolreis naar de dierentuin. Ze zien leeuwen, olifanten en apen. De apen zijn het grappigst. Iedereen heeft een leuke dag.", q: "Welke dieren vindt de klas het grappigst?", a: "De apen", d: ["De leeuwen", "De olifanten", "De vogels"], e: "In de tekst staat: 'De apen zijn het grappigst.'" },
+    { text: "Pim wil een boek lezen. Hij gaat naar de bibliotheek. Daar kiest hij een boek over ridders. Hij mag het boek drie weken houden.", q: "Waar haalt Pim zijn boek?", a: "De bibliotheek", d: ["De winkel", "School", "Van zijn vriend"], e: "In de tekst staat: 'Hij gaat naar de bibliotheek.'" },
+    { text: "Sara heeft drie huisdieren: een kat, een konijn en een vis. De kat heet Muis. Het konijn heet Flop. De vis heeft nog geen naam.", q: "Welk huisdier heeft geen naam?", a: "De vis", d: ["De kat", "Het konijn", "Ze hebben allemaal een naam"], e: "In de tekst staat: 'De vis heeft nog geen naam.'" },
+    { text: "Het is winter. Er ligt sneeuw in de tuin. Jan en Kees maken een sneeuwpop. Ze geven hem een wortel als neus en twee stenen als ogen.", q: "Wat gebruiken Jan en Kees als neus?", a: "Een wortel", d: ["Een steen", "Een tak", "Een knoop"], e: "In de tekst staat: 'een wortel als neus'." },
+    { text: "Nina doet mee aan een hardloopwedstrijd. Ze oefent elke dag na school. Op de dag van de wedstrijd wordt ze derde. Ze is heel trots.", q: "Hoeveelste wordt Nina?", a: "Derde", d: ["Eerste", "Tweede", "Vierde"], e: "In de tekst staat: 'wordt ze derde'." },
+    { text: "De familie gaat op vakantie naar Frankrijk. Ze rijden met de auto. De reis duurt acht uur. Onderweg stoppen ze twee keer om te eten.", q: "Hoe lang duurt de reis?", a: "Acht uur", d: ["Twee uur", "Vijf uur", "Tien uur"], e: "In de tekst staat: 'De reis duurt acht uur.'" },
+  ];
+  const p = passages[randInt(rand, 0, passages.length - 1)];
+  const options = shuffleArray(rand, [p.a, ...p.d]);
+  return { skill_id: skillId, question: `${p.text}\n\n${p.q}`, correct_answer: p.a, options, explanation: p.e, type: "multiple_choice" };
+}
+
+function generateWoordenschatQuestion(rand: () => number, skillId: string): { skill_id: string; question: string; correct_answer: string; options: string[]; explanation: string; type: string } {
+  const items: Array<{ q: string; a: string; d: string[]; e: string }> = [
+    { q: "Wat betekent 'vrolijk'?", a: "blij", d: ["boos", "verdrietig", "bang"], e: "Vrolijk betekent blij of gelukkig." },
+    { q: "Wat is het tegenovergestelde van 'groot'?", a: "klein", d: ["lang", "breed", "dik"], e: "Het tegenovergestelde van groot is klein." },
+    { q: "Welk woord past? De zon ... helder.", a: "schijnt", d: ["regent", "waait", "sneeuwt"], e: "De zon schijnt helder." },
+    { q: "Wat betekent 'moedig'?", a: "dapper", d: ["bang", "boos", "slim"], e: "Moedig betekent dapper, niet bang." },
+    { q: "Wat is het tegenovergestelde van 'snel'?", a: "langzaam", d: ["kort", "stil", "licht"], e: "Het tegenovergestelde van snel is langzaam." },
+    { q: "Welk woord past? Het kind ... hard omdat het pijn heeft.", a: "huilt", d: ["lacht", "zingt", "slaapt"], e: "Het kind huilt van de pijn." },
+    { q: "Wat betekent 'enorm'?", a: "heel groot", d: ["heel klein", "heel snel", "heel mooi"], e: "Enorm betekent heel erg groot." },
+    { q: "Wat is het tegenovergestelde van 'licht'?", a: "donker", d: ["warm", "droog", "stil"], e: "Het tegenovergestelde van licht is donker." },
+    { q: "Welk woord past? De vogel ... in de lucht.", a: "vliegt", d: ["zwemt", "kruipt", "graaft"], e: "Een vogel vliegt in de lucht." },
+    { q: "Wat betekent 'verdrietig'?", a: "niet blij", d: ["heel blij", "heel boos", "heel moe"], e: "Verdrietig betekent niet blij, bedroefd." },
+    { q: "Wat is het tegenovergestelde van 'nat'?", a: "droog", d: ["koud", "warm", "hard"], e: "Het tegenovergestelde van nat is droog." },
+    { q: "Welk woord betekent hetzelfde als 'blij'?", a: "vrolijk", d: ["boos", "moe", "bang"], e: "Vrolijk is een synoniem van blij." },
+  ];
+  const item = items[randInt(rand, 0, items.length - 1)];
+  const options = shuffleArray(rand, [item.a, ...item.d]);
+  return { skill_id: skillId, question: item.q, correct_answer: item.a, options, explanation: item.e, type: "multiple_choice" };
+}
+
+function generateVerbandenQuestion(rand: () => number, skillId: string, skillName: string): { skill_id: string; question: string; correct_answer: string; options: string[]; explanation: string; type: string } {
+  if (skillName.includes("Tabellen") || skillName.includes("grafieken")) {
+    return generateTabellenQuestion(rand, skillId);
+  }
+  return generateTabellenQuestion(rand, skillId);
 }
 
 function shuffleWithCorrect(rand: () => number, correct: string, distractors: string[]): string[] {
