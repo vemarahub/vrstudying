@@ -1,9 +1,13 @@
+import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import Link from "next/link";
+
+export const instant = false;
 
 const AVATARS = ["🦁", "🐱", "🐶", "🦊", "🐰", "🐻", "🐼", "🦄"];
 
 export default async function HomePage() {
+  await connection();
   const sql = getDb();
   const children = await sql`
     SELECT id, display_name, groep, avatar FROM child_profile ORDER BY created_at

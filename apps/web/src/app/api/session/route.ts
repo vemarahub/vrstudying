@@ -29,11 +29,11 @@ export async function POST(request: Request) {
   `;
 
   // Generate items for each skill (simple: 2 items per skill, up to 15 total)
-  const items = [];
+  const items: Array<Record<string, unknown>> = [];
   for (const skill of skills) {
     if (items.length >= 15) break;
-    const seed1 = Date.now() + items.length;
-    const seed2 = Date.now() + items.length + 1000;
+    const seed1: number = Date.now() + items.length;
+    const seed2: number = Date.now() + items.length + 1000;
     items.push({ ...generateQuestion(skill, seed1), skill_name: skill.name_nl, domain_name: skill.domain_name_nl });
     if (items.length < 15) {
       items.push({ ...generateQuestion(skill, seed2), skill_name: skill.name_nl, domain_name: skill.domain_name_nl });
@@ -70,7 +70,7 @@ function uniqueDistractors(rand: () => number, correct: number, min: number, max
   return [...set].slice(0, count).map(String);
 }
 
-function generateQuestion(skill: { id: string; domain_id: string; name_nl: string }, seed: number) {
+function generateQuestion(skill: Record<string, string>, seed: number) {
   const rand = seededRandom(seed);
 
   if (skill.domain_id === "spelling") {
@@ -79,7 +79,7 @@ function generateQuestion(skill: { id: string; domain_id: string; name_nl: strin
   return generateRekenenQuestion(rand, skill.id, skill.name_nl);
 }
 
-function generateRekenenQuestion(rand: () => number, skillId: string, skillName: string) {
+function generateRekenenQuestion(rand: () => number, skillId: string, skillName: string): { skill_id: string; question: string; correct_answer: string; options: string[]; explanation: string; type: string } {
   if (skillName.includes("Getallen")) {
     const num = randInt(rand, 10, 99);
     const tens = Math.floor(num / 10);

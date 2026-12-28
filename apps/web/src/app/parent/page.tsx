@@ -1,7 +1,11 @@
+import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import Link from "next/link";
 
+export const instant = false;
+
 export default async function ParentPage() {
+  await connection();
   const sql = getDb();
 
   const children = await sql`
