@@ -28,34 +28,42 @@ export default function SetupPage() {
   }
 
   return (
-    <main className="flex flex-col items-center justify-center min-h-screen p-6">
-      <div className="w-full max-w-md space-y-6">
-        <h1 className="text-2xl font-bold text-center">Add a child profile</h1>
-        <p className="text-sm text-gray-500 text-center">
-          This creates a practice profile. No personal data is stored beyond the
-          nickname you choose.
-        </p>
+    <main className="flex flex-col items-center justify-center min-h-screen p-8">
+      <div className="w-full max-w-md space-y-8">
+        <div className="text-center space-y-2">
+          <h1 className="text-3xl font-bold text-slate-900">
+            Add a child profile
+          </h1>
+          <p className="text-base text-slate-600 leading-relaxed">
+            This creates a practice profile. No personal data is stored beyond
+            the nickname you choose.
+          </p>
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-7">
           <div>
-            <label className="block text-sm font-medium mb-1">Nickname</label>
+            <label className="block text-base font-semibold text-slate-800 mb-2">
+              Nickname
+            </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
               maxLength={30}
-              className="w-full border rounded-lg px-4 py-3 text-lg"
+              className="w-full border-2 border-slate-300 rounded-xl px-4 py-3.5 text-lg text-slate-900 bg-white placeholder-slate-400 focus:border-blue-500 focus:outline-none transition"
               placeholder="e.g. Max"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Groep</label>
+            <label className="block text-base font-semibold text-slate-800 mb-2">
+              Groep
+            </label>
             <select
               value={groep}
               onChange={(e) => setGroep(Number(e.target.value))}
-              className="w-full border rounded-lg px-4 py-3 text-lg"
+              className="w-full border-2 border-slate-300 rounded-xl px-4 py-3.5 text-lg text-slate-900 bg-white focus:border-blue-500 focus:outline-none transition"
             >
               {[1, 2, 3, 4, 5, 6, 7, 8].map((g) => (
                 <option key={g} value={g}>
@@ -66,17 +74,19 @@ export default function SetupPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">Pick an avatar</label>
+            <label className="block text-base font-semibold text-slate-800 mb-3">
+              Pick an avatar
+            </label>
             <div className="grid grid-cols-4 gap-3">
               {AVATARS.map((emoji, i) => (
                 <button
                   key={i}
                   type="button"
                   onClick={() => setAvatar(i)}
-                  className={`text-4xl p-3 rounded-xl border-2 transition ${
+                  className={`text-4xl p-4 rounded-xl border-2 transition ${
                     avatar === i
-                      ? "border-blue-500 bg-blue-50"
-                      : "border-gray-200 hover:border-gray-300"
+                      ? "border-blue-500 bg-blue-50 shadow-md"
+                      : "border-slate-200 bg-white hover:border-slate-400"
                   }`}
                 >
                   {emoji}
@@ -88,7 +98,7 @@ export default function SetupPage() {
           <button
             type="submit"
             disabled={saving || !name.trim()}
-            className="w-full bg-blue-600 text-white py-3 rounded-xl text-lg font-medium hover:bg-blue-700 transition disabled:opacity-50"
+            className="w-full bg-blue-600 text-white py-4 rounded-xl text-lg font-bold hover:bg-blue-700 transition shadow-md disabled:opacity-50"
           >
             {saving ? "Saving..." : "Create profile"}
           </button>

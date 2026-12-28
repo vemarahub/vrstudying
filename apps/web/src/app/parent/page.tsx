@@ -23,7 +23,6 @@ export default async function ParentPage() {
     ORDER BY sub.name_en, d.name_en, s.sort_order
   `;
 
-  // Get mastery data for each child
   const masteryData = children.length > 0 ? await sql`
     SELECT m.child_id, m.skill_id, m.status, m.total_attempts, m.correct_attempts,
            m.last_practiced_at
@@ -31,7 +30,6 @@ export default async function ParentPage() {
     WHERE m.child_id = ANY(${children.map((c) => c.id)})
   ` : [];
 
-  // Get recent sessions
   const recentSessions = children.length > 0 ? await sql`
     SELECT s.child_id, s.started_at, s.finished_at,
            COUNT(a.id) as attempt_count,
@@ -44,7 +42,6 @@ export default async function ParentPage() {
     LIMIT 10
   ` : [];
 
-  // Group skills by subject
   const bySubject: Record<string, typeof skills> = {};
   for (const skill of skills) {
     const key = skill.subject_name;
@@ -53,13 +50,19 @@ export default async function ParentPage() {
   }
 
   return (
-    <main className="max-w-4xl mx-auto p-6 space-y-8">
-      <div className="flex items-center justify-between">
+    <main className="max-w-4xl mx-auto px-6 py-10 space-y-10">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Parent Dashboard</h1>
-          <p className="text-gray-500">Track your child&apos;s learning progress</p>
+          <h1 className="text-4xl font-bold text-slate-900">Parent Dashboard</h1>
+          <p className="text-lg text-slate-600 mt-1">
+            Track your child&apos;s learning progress
+          </p>
         </div>
-        <Link href="/" className="text-sm text-gray-400 hover:text-gray-600">
+        <Link
+          href="/"
+          className="text-base font-medium text-slate-500 hover:text-blue-600 transition whitespace-nowrap underline underline-offset-4"
+        >
           ← Back to home
         </Link>
       </div>
@@ -67,27 +70,42 @@ export default async function ParentPage() {
       {/* Children overview */}
       {children.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Children</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <h2 className="text-2xl font-bold text-slate-800">Children</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
             {children.map((child) => {
               const childMastery = masteryData.filter((m) => m.child_id === child.id);
               const practicing = childMastery.filter((m) => m.status === "practicing").length;
               const mastered = childMastery.filter((m) => m.status === "mastered").length;
+              const notStarted = skills.length - practicing - mastered;
               const childSessions = recentSessions.filter((s) => s.child_id === child.id);
 
               return (
-                <div key={child.id} className="p-4 rounded-xl border bg-white space-y-2">
-                  <h3 className="font-semibold text-lg">{child.display_name}</h3>
-                  <p className="text-sm text-gray-500">Groep {child.groep}</p>
-                  <div className="flex gap-4 text-sm">
-                    <span className="text-green-600">{mastered} mastered</span>
-                    <span className="text-blue-600">{practicing} practicing</span>
-                    <span className="text-gray-400">{skills.length - practicing - mastered} not started</span>
+                <div
+                  key={child.id}
+                  className="p-6 rounded-2xl border border-slate-200 bg-white shadow-sm space-y-3"
+                >
+                  <h3 className="font-bold text-xl text-slate-900">
+                    {child.display_name}
+                  </h3>
+                  <p className="text-base text-slate-600">Groep {child.groep}</p>
+                  <div className="flex flex-wrap gap-3 text-sm font-medium">
+                    <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">
+                      {mastered} mastered
+                    </span>
+                    <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-800">
+                      {practicing} practicing
+                    </span>
+                    <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-600">
+                      {notStarted} not started
+                    </span>
                   </div>
                   {childSessions.length > 0 && (
-                    <p className="text-xs text-gray-400">
-                      Last session: {new Date(childSessions[0].started_at).toLocaleDateString()} —{" "}
-                      {childSessions[0].correct_count}/{childSessions[0].attempt_count} correct
+                    <p className="text-sm text-slate-500">
+                      Last session:{" "}
+                      {new Date(childSessions[0].started_at).toLocaleDateString()} —{" "}
+                      <strong className="text-slate-700">
+                        {childSessions[0].correct_count}/{childSessions[0].attempt_count} correct
+                      </strong>
                     </p>
                   )}
                 </div>
@@ -98,28 +116,32 @@ export default async function ParentPage() {
       )}
 
       {/* Curriculum overview */}
-      <section className="space-y-6">
+      <section className="space-y-8">
         <div>
-          <h2 className="text-xl font-semibold">Groep 4 Curriculum</h2>
-          <p className="text-sm text-gray-500">
+          <h2 className="text-2xl font-bold text-slate-800">
+            Groep 4 Curriculum
+          </h2>
+          <p className="text-base text-slate-600 mt-2 leading-relaxed max-w-2xl">
             What your child learns in Groep 4 of Dutch primary school (basisschool).
             Groep 4 is roughly equivalent to Year 2 (UK) or 2nd Grade (US), age 7-8.
           </p>
         </div>
 
         {Object.entries(bySubject).map(([subject, subjectSkills]) => (
-          <div key={subject} className="space-y-4">
-            <h3 className="text-lg font-semibold border-b pb-2">{subject}</h3>
-            <div className="space-y-3">
+          <div key={subject} className="space-y-5">
+            <h3 className="text-xl font-bold text-slate-800 border-b-2 border-slate-200 pb-3">
+              {subject}
+            </h3>
+            <div className="space-y-4">
               {subjectSkills.map((skill) => {
                 const mastery = masteryData.find(
                   (m) => m.skill_id === skill.id
                 );
                 const statusColor = !mastery
-                  ? "bg-gray-100 text-gray-500"
+                  ? "bg-slate-100 text-slate-600"
                   : mastery.status === "mastered"
-                  ? "bg-green-100 text-green-700"
-                  : "bg-blue-100 text-blue-700";
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-blue-100 text-blue-800";
                 const statusLabel = !mastery
                   ? "Not started"
                   : mastery.status === "mastered"
@@ -129,38 +151,50 @@ export default async function ParentPage() {
                 return (
                   <div
                     key={skill.id}
-                    className="p-4 rounded-xl border bg-white space-y-2"
+                    className="p-5 rounded-2xl border border-slate-200 bg-white shadow-sm space-y-3"
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h4 className="font-medium">{skill.name_en}</h4>
-                        <p className="text-xs text-gray-400">
+                        <h4 className="text-lg font-semibold text-slate-900">
+                          {skill.name_en}
+                        </h4>
+                        <p className="text-sm font-medium text-slate-500 mt-0.5">
                           {skill.domain_name}
                         </p>
                       </div>
                       <span
-                        className={`text-xs px-2 py-1 rounded-full whitespace-nowrap ${statusColor}`}
+                        className={`text-sm font-semibold px-3 py-1 rounded-full whitespace-nowrap ${statusColor}`}
                       >
                         {statusLabel}
                       </span>
                     </div>
+
                     {skill.description_en && (
-                      <p className="text-sm text-gray-600">
+                      <p className="text-base text-slate-700 leading-relaxed">
                         {skill.description_en}
                       </p>
                     )}
+
                     {skill.why_it_matters_en && (
-                      <p className="text-sm text-blue-700 bg-blue-50 p-2 rounded">
-                        <strong>Why it matters:</strong> {skill.why_it_matters_en}
-                      </p>
+                      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                        <p className="text-base text-blue-900 leading-relaxed">
+                          <strong className="font-semibold">Why it matters:</strong>{" "}
+                          {skill.why_it_matters_en}
+                        </p>
+                      </div>
                     )}
+
                     {skill.home_tip_en && (
-                      <p className="text-sm text-green-700 bg-green-50 p-2 rounded">
-                        <strong>Try at home:</strong> {skill.home_tip_en}
-                      </p>
+                      <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                        <p className="text-base text-emerald-900 leading-relaxed">
+                          <strong className="font-semibold">Try at home:</strong>{" "}
+                          {skill.home_tip_en}
+                        </p>
+                      </div>
                     )}
+
                     {mastery && mastery.total_attempts > 0 && (
-                      <p className="text-xs text-gray-400">
+                      <p className="text-sm font-medium text-slate-600">
                         {mastery.correct_attempts}/{mastery.total_attempts} correct (
                         {Math.round(
                           (mastery.correct_attempts / mastery.total_attempts) * 100
@@ -178,11 +212,11 @@ export default async function ParentPage() {
 
       {/* Add child link if no children */}
       {children.length === 0 && (
-        <div className="text-center py-8">
-          <p className="text-gray-500 mb-4">No child profiles yet.</p>
+        <div className="text-center py-12">
+          <p className="text-lg text-slate-600 mb-5">No child profiles yet.</p>
           <Link
             href="/parent/setup"
-            className="inline-block bg-blue-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-blue-700 transition"
+            className="inline-block bg-blue-600 text-white px-8 py-4 rounded-2xl text-lg font-semibold hover:bg-blue-700 transition shadow-md"
           >
             Set up first child
           </Link>

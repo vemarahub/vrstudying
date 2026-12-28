@@ -1,240 +1,173 @@
-"use client";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 
-import { useSearchParams, useRouter } from "next/navigation";
-import { useEffect, useState, useCallback, Suspense } from "react";
+export const instant = false;
 
-interface QuestionItem {
-  skill_id: string;
-  skill_name: string;
-  domain_name: string;
-  question: string;
-  correct_answer: string;
-  options: string[];
-  explanation: string;
-  type: string;
+const SKILL_DISPLAY: Record<string, { emoji: string; bg: string; border: string; accent: string }> = {
+  getallen:  { emoji: "🔢", bg: "bg-blue-50",   border: "border-blue-200",   accent: "blue" },
+  optellen:  { emoji: "➕", bg: "bg-violet-50",  border: "border-violet-200",  accent: "violet" },
+  tafels:    { emoji: "✖️",  bg: "bg-purple-50",  border: "border-purple-200",  accent: "purple" },
+  meter:     { emoji: "📏", bg: "bg-green-50",   border: "border-green-200",   accent: "green" },
+  kilogram:  { emoji: "⚖️",  bg: "bg-teal-50",    border: "border-teal-200",    accent: "teal" },
+  uren:      { emoji: "🕐", bg: "bg-orange-50",  border: "border-orange-200",  accent: "orange" },
+  geld:      { emoji: "💰", bg: "bg-amber-50",   border: "border-amber-200",   accent: "amber" },
+};
+
+const SPELLING_DISPLAY = { emoji: "✏️", bg: "bg-pink-50", border: "border-pink-200", accent: "pink" };
+
+function getDisplay(skillNameNl: string, domainId: string) {
+  if (domainId === "spelling") return SPELLING_DISPLAY;
+  for (const [key, val] of Object.entries(SKILL_DISPLAY)) {
+    if (skillNameNl.toLowerCase().includes(key)) return val;
+  }
+  return { emoji: "📖", bg: "bg-slate-50", border: "border-slate-200", accent: "slate" };
 }
 
-function PracticeContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const childId = searchParams.get("child");
+function getLearnMode(skillNameNl: string): string | null {
+  const lower = skillNameNl.toLowerCase();
+  if (lower.includes("uren")) return "clock";
+  if (lower.includes("getallen")) return "numberline";
+  return null;
+}
 
-  const [loading, setLoading] = useState(true);
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [items, setItems] = useState<QuestionItem[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [showResult, setShowResult] = useState(false);
-  const [score, setScore] = useState(0);
-  const [finished, setFinished] = useState(false);
-  const [stars, setStars] = useState(0);
+export default async function TopicPickerPage(props: { searchParams: Promise<{ child?: string }> }) {
+  await connection();
+  const searchParams = await props.searchParams;
+  const childId = searchParams.child;
+  if (!childId) redirect("/");
 
-  const startSession = useCallback(async () => {
-    if (!childId) return;
-    const res = await fetch("/api/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ child_id: childId }),
-    });
-    const data = await res.json();
-    setSessionId(data.session_id);
-    setItems(data.items);
-    setLoading(false);
-  }, [childId]);
+  const sql = getDb();
 
-  useEffect(() => {
-    startSession();
-  }, [startSession]);
+  const childRows = await sql`
+    SELECT id, display_name, groep FROM child_profile WHERE id = ${childId}
+  `;
+  if (childRows.length === 0) redirect("/");
+  const child = childRows[0];
 
-  if (!childId) {
-    return (
-      <main className="flex items-center justify-center min-h-screen p-6">
-        <p>Geen profiel geselecteerd. <a href="/" className="text-blue-600 underline">Ga terug</a></p>
-      </main>
-    );
+  const skills = await sql`
+    SELECT s.id, s.name_nl, s.domain_id, d.name_nl as domain_name_nl,
+           sub.name_nl as subject_name_nl
+    FROM skill s
+    JOIN domain d ON d.id = s.domain_id
+    JOIN subject sub ON sub.id = d.subject_id
+    WHERE s.groep = ${child.groep}
+    ORDER BY sub.name_nl, d.name_nl, s.sort_order
+  `;
+
+  const mastery = await sql`
+    SELECT skill_id, status, correct_attempts, total_attempts
+    FROM mastery WHERE child_id = ${childId}
+  `;
+  const masteryMap = new Map(mastery.map((m) => [m.skill_id, m]));
+
+  const bySubject: Record<string, typeof skills> = {};
+  for (const skill of skills) {
+    const key = skill.subject_name_nl || skill.domain_name_nl;
+    if (!bySubject[key]) bySubject[key] = [];
+    bySubject[key].push(skill);
   }
 
-  if (loading) {
-    return (
-      <main className="flex items-center justify-center min-h-screen p-6">
-        <div className="text-center space-y-4">
-          <div className="text-4xl animate-bounce">📚</div>
-          <p className="text-lg">Vragen laden...</p>
-        </div>
-      </main>
-    );
-  }
-
-  if (finished) {
-    const percentage = items.length > 0 ? Math.round((score / items.length) * 100) : 0;
-    return (
-      <main className="flex flex-col items-center justify-center min-h-screen p-6 gap-6">
-        <div className="text-6xl">{percentage >= 80 ? "🌟" : percentage >= 50 ? "👍" : "💪"}</div>
-        <h1 className="text-3xl font-bold">Klaar!</h1>
-        <p className="text-xl">{score} van {items.length} goed</p>
-        <div className="flex gap-1">
-          {Array.from({ length: stars }).map((_, i) => (
-            <span key={i} className="text-3xl">⭐</span>
-          ))}
-        </div>
-        <p className="text-gray-500">
-          {percentage >= 80
-            ? "Heel goed gedaan!"
-            : percentage >= 50
-            ? "Goed bezig! Blijf oefenen."
-            : "Oefening baart kunst! Probeer het nog een keer."}
-        </p>
-        <div className="flex gap-4">
-          <button
-            onClick={() => {
-              setCurrentIndex(0);
-              setScore(0);
-              setStars(0);
-              setFinished(false);
-              setSelected(null);
-              setShowResult(false);
-              setLoading(true);
-              startSession();
-            }}
-            className="bg-blue-600 text-white px-6 py-3 rounded-xl text-lg font-medium hover:bg-blue-700 transition"
-          >
-            Nog een keer
-          </button>
-          <button
-            onClick={() => router.push("/")}
-            className="bg-gray-200 text-gray-700 px-6 py-3 rounded-xl text-lg font-medium hover:bg-gray-300 transition"
-          >
-            Stoppen
-          </button>
-        </div>
-      </main>
-    );
-  }
-
-  const item = items[currentIndex];
-  if (!item) return null;
-
-  const isCorrect = selected === item.correct_answer;
-
-  async function handleSelect(option: string) {
-    if (showResult) return;
-    setSelected(option);
-    setShowResult(true);
-    const correct = option === item.correct_answer;
-    if (correct) {
-      setScore((s) => s + 1);
-      setStars((s) => s + 1);
-    }
-    await fetch("/api/attempt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        session_id: sessionId,
-        child_id: childId,
-        skill_id: item.skill_id,
-        answer: option,
-        correct,
-      }),
-    });
-  }
-
-  function handleNext() {
-    if (currentIndex + 1 >= items.length) {
-      setFinished(true);
-    } else {
-      setCurrentIndex((i) => i + 1);
-      setSelected(null);
-      setShowResult(false);
-    }
-  }
+  const subjectEmoji: Record<string, string> = { Rekenen: "🧮", Nederlands: "📝", Taal: "📝", Spelling: "✏️" };
+  const subjectOrder = ["Rekenen", "Nederlands", "Taal", "Spelling"];
+  const sortedSubjects = Object.entries(bySubject).sort(
+    ([a], [b]) => (subjectOrder.indexOf(a) === -1 ? 99 : subjectOrder.indexOf(a)) - (subjectOrder.indexOf(b) === -1 ? 99 : subjectOrder.indexOf(b)),
+  );
 
   return (
-    <main className="flex flex-col items-center min-h-screen p-6">
-      {/* Progress bar */}
-      <div className="w-full max-w-lg mb-6">
-        <div className="flex justify-between text-sm text-gray-400 mb-1">
-          <span>{item.domain_name} · {item.skill_name}</span>
-          <span>{currentIndex + 1} / {items.length}</span>
+    <main className="max-w-lg mx-auto px-5 py-8 space-y-8">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900">
+            Hoi {child.display_name}!
+          </h1>
+          <p className="text-lg text-slate-600 mt-1">Wat wil je oefenen?</p>
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-3">
-          <div
-            className="bg-blue-500 h-3 rounded-full transition-all duration-300"
-            style={{ width: `${((currentIndex + 1) / items.length) * 100}%` }}
-          />
-        </div>
+        <Link
+          href="/"
+          className="text-3xl hover:scale-110 transition-transform"
+          aria-label="Terug"
+        >
+          🏠
+        </Link>
       </div>
 
-      {/* Stars */}
-      <div className="flex gap-1 mb-4">
-        {Array.from({ length: stars }).map((_, i) => (
-          <span key={i} className="text-2xl">⭐</span>
-        ))}
-      </div>
+      {sortedSubjects.map(([subject, subjectSkills]) => (
+        <section key={subject} className="space-y-4">
+          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+            <span className="text-2xl">{subjectEmoji[subject] || "📚"}</span>
+            {subject}
+          </h2>
 
-      {/* Question */}
-      <div className="w-full max-w-lg space-y-6 flex-1 flex flex-col items-center justify-center">
-        <h2 className="text-2xl font-bold text-center leading-relaxed">
-          {item.question}
-        </h2>
+          <div className="grid gap-4">
+            {subjectSkills.map((skill) => {
+              const display = getDisplay(skill.name_nl, skill.domain_id);
+              const m = masteryMap.get(skill.id);
+              const pct = m && m.total_attempts > 0
+                ? Math.round((m.correct_attempts / m.total_attempts) * 100)
+                : null;
+              const learnMode = getLearnMode(skill.name_nl);
 
-        <div className="grid grid-cols-1 gap-3 w-full">
-          {item.options.map((option) => {
-            let className =
-              "w-full p-4 text-lg rounded-xl border-2 font-medium transition text-left ";
-            if (!showResult) {
-              className += "border-gray-200 hover:border-blue-400 hover:bg-blue-50 cursor-pointer";
-            } else if (option === item.correct_answer) {
-              className += "border-green-500 bg-green-50 text-green-800";
-            } else if (option === selected && !isCorrect) {
-              className += "border-red-400 bg-red-50 text-red-700";
-            } else {
-              className += "border-gray-200 opacity-50";
-            }
+              return (
+                <div
+                  key={skill.id}
+                  className={`${display.bg} ${display.border} border-2 rounded-2xl p-5 space-y-3`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <span className="text-3xl">{display.emoji}</span>
+                      <div>
+                        <h3 className="font-bold text-lg text-slate-900 leading-tight">
+                          {skill.name_nl}
+                        </h3>
+                        {pct !== null && (
+                          <div className="flex items-center gap-2 mt-1">
+                            <div className="w-20 bg-white/60 rounded-full h-2">
+                              <div
+                                className="h-2 rounded-full bg-emerald-400 transition-all"
+                                style={{ width: `${Math.min(pct, 100)}%` }}
+                              />
+                            </div>
+                            <span className="text-xs font-medium text-slate-500">{pct}%</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {m?.status === "mastered" && <span className="text-2xl">⭐</span>}
+                  </div>
 
-            return (
-              <button
-                key={option}
-                onClick={() => handleSelect(option)}
-                disabled={showResult}
-                className={className}
-              >
-                {option}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Feedback */}
-        {showResult && (
-          <div className={`w-full p-4 rounded-xl text-center ${isCorrect ? "bg-green-50 text-green-800" : "bg-orange-50 text-orange-800"}`}>
-            <p className="font-semibold text-lg mb-1">
-              {isCorrect ? "Goed zo! 🎉" : "Niet helemaal 🤔"}
-            </p>
-            <p className="text-sm">{item.explanation}</p>
+                  <div className="flex gap-3">
+                    {learnMode && (
+                      <Link
+                        href={`/practice/learn?child=${childId}&skill=${skill.id}&mode=${learnMode}`}
+                        className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-white/80 border border-white text-slate-700 font-semibold text-base hover:bg-white hover:shadow-md transition active:scale-[0.97]"
+                      >
+                        <span className="text-lg">📖</span> Leren
+                      </Link>
+                    )}
+                    <Link
+                      href={`/practice/quiz?child=${childId}&skill=${skill.id}`}
+                      className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-white/80 border border-white text-slate-700 font-semibold text-base hover:bg-white hover:shadow-md transition active:scale-[0.97]"
+                    >
+                      <span className="text-lg">⭐</span> Oefenen
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        )}
+        </section>
+      ))}
 
-        {showResult && (
-          <button
-            onClick={handleNext}
-            className="bg-blue-600 text-white px-8 py-3 rounded-xl text-lg font-medium hover:bg-blue-700 transition"
-          >
-            {currentIndex + 1 >= items.length ? "Bekijk resultaat" : "Volgende →"}
-          </button>
-        )}
+      <div className="pt-4 text-center">
+        <Link
+          href={`/practice/quiz?child=${childId}`}
+          className="inline-block bg-blue-600 text-white px-8 py-4 rounded-2xl text-lg font-bold hover:bg-blue-700 transition shadow-md active:scale-[0.98]"
+        >
+          Alles oefenen
+        </Link>
       </div>
     </main>
-  );
-}
-
-export default function PracticePage() {
-  return (
-    <Suspense fallback={
-      <main className="flex items-center justify-center min-h-screen p-6">
-        <div className="text-4xl animate-bounce">📚</div>
-      </main>
-    }>
-      <PracticeContent />
-    </Suspense>
   );
 }

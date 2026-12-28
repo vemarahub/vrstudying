@@ -14,35 +14,43 @@ export default async function HomePage() {
   `;
 
   return (
-    <main className="flex flex-col items-center justify-center min-h-screen p-6 gap-8">
-      <h1 className="text-4xl font-bold">VRStudying</h1>
-      <p className="text-lg text-gray-500">Wie ben jij?</p>
+    <main className="flex flex-col items-center justify-center min-h-screen p-8 gap-10">
+      <div className="text-center space-y-2">
+        <h1 className="text-5xl font-bold tracking-tight text-slate-900">
+          VRStudying
+        </h1>
+        <p className="text-xl text-slate-600">Wie ben jij?</p>
+      </div>
 
       {children.length === 0 ? (
-        <div className="text-center space-y-4 max-w-md">
-          <p className="text-gray-500">
+        <div className="text-center space-y-5 max-w-md">
+          <p className="text-lg text-slate-600">
             No child profiles yet. Add one to get started.
           </p>
           <Link
             href="/parent/setup"
-            className="inline-block bg-blue-600 text-white px-6 py-3 rounded-xl text-lg font-medium hover:bg-blue-700 transition"
+            className="inline-block bg-blue-600 text-white px-8 py-4 rounded-2xl text-xl font-semibold hover:bg-blue-700 transition shadow-md"
           >
             Set up first child
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-6 max-w-md w-full">
+        <div className="grid grid-cols-2 gap-6 max-w-lg w-full">
           {children.map((child) => (
             <Link
               key={child.id}
               href={`/practice?child=${child.id}`}
-              className="flex flex-col items-center gap-3 p-6 rounded-2xl border-2 border-gray-200 hover:border-blue-400 hover:shadow-lg transition bg-white"
+              className="flex flex-col items-center gap-3 p-8 rounded-2xl border-2 border-slate-200 hover:border-blue-400 hover:shadow-xl transition-all bg-white shadow-sm"
             >
-              <span className="text-6xl">
+              <span className="text-7xl">
                 {AVATARS[parseInt(child.avatar) || 0]}
               </span>
-              <span className="text-xl font-semibold">{child.display_name}</span>
-              <span className="text-sm text-gray-400">Groep {child.groep}</span>
+              <span className="text-2xl font-bold text-slate-800">
+                {child.display_name}
+              </span>
+              <span className="text-base font-medium text-slate-500">
+                Groep {child.groep}
+              </span>
             </Link>
           ))}
         </div>
@@ -50,7 +58,7 @@ export default async function HomePage() {
 
       <Link
         href="/parent"
-        className="mt-8 text-sm text-gray-400 hover:text-gray-600 transition"
+        className="text-base font-medium text-slate-500 hover:text-blue-600 transition underline underline-offset-4"
       >
         Parent area →
       </Link>
