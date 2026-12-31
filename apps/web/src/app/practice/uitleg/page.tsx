@@ -4,9 +4,10 @@ import { redirect } from "next/navigation";
 import { randomInt } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { requireViewer, getOwnedChild } from "@/lib/session";
-import { buildQuestion, engineKeyFor } from "@/lib/questions";
+import { buildQuestion, engineKeyFor, bankKeyFor, chooseBankItem } from "@/lib/questions";
+import { SPELLING } from "@vrstudying/engine";
 import { QuestionVisual } from "@/components/QuestionVisual";
-import { GROEP4_REKENEN } from "@vrstudying/curriculum";
+import { ALL_GROEP4 } from "@vrstudying/curriculum";
 
 export const instant = false;
 
@@ -21,12 +22,23 @@ export default async function UitlegPage(props: { searchParams: Promise<{ child?
   const rows = await sql`SELECT id, name_nl, domain_id FROM skill WHERE id = ${skillId} AND groep = ${child.groep}`;
   if (rows.length === 0) redirect(`/practice?child=${child.id}`);
   const skill = rows[0] as { id: string; name_nl: string; domain_id: string };
-  const key = engineKeyFor(skill);
+  const key = engineKeyFor(skill) ?? bankKeyFor(skill);
   if (!key) redirect(`/practice?child=${child.id}`);
-  const cat = GROEP4_REKENEN.find((c) => c.key === key);
+  const cat = ALL_GROEP4.find((c) => c.key === key);
+  const rule = SPELLING.find((x) => x.key === key)?.rule;
 
+  const approved = new Set((await sql`SELECT item_id FROM content_review`).map((r) => r.item_id as string));
   const base = randomInt(2 ** 30);
-  const examples = [0, 1, 2].map((i) => buildQuestion(skill, 1, base + i * 7919));
+  const examples = [];
+  const seenIds = new Set<string>();
+  for (let i = 0; i < 12 && examples.length < 3; i++) {
+    const itemId = chooseBankItem(skill, 1, approved);
+    if (bankKeyFor(skill) && !itemId) break;
+    if (itemId && seenIds.has(itemId)) continue;
+    if (itemId) seenIds.add(itemId);
+    examples.push(buildQuestion(skill, 1, base + i * 7919, itemId));
+  }
+  if (examples.length === 0) redirect(`/practice?child=${child.id}`);
 
   return (
     <main className="max-w-lg mx-auto px-5 py-8 space-y-6">
@@ -34,12 +46,19 @@ export default async function UitlegPage(props: { searchParams: Promise<{ child?
         <h1 className="text-3xl font-bold text-slate-900">{cat?.emoji} {skill.name_nl}</h1>
         <Link href={`/practice?child=${child.id}`} className="text-3xl" aria-label="Terug">↩️</Link>
       </div>
+      {rule && (
+        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-lg text-amber-900">
+          <p className="font-bold">📌 Regel</p>
+          <p>{rule}</p>
+        </div>
+      )}
       <p className="text-lg text-slate-600">Kijk eerst naar deze voorbeelden. Tik op de stappen om te zien hoe het werkt.</p>
 
       {examples.map((q, i) => (
         <section key={i} className="rounded-2xl border-2 border-sky-200 bg-white p-5 space-y-4 shadow-sm">
           <p className="text-sm font-bold uppercase tracking-wide text-sky-700">Voorbeeld {i + 1}</p>
-          <h2 className="text-2xl font-bold text-slate-900">{q.prompt}</h2>
+          {q.passage && <p className="rounded-xl bg-slate-50 p-3 text-lg leading-relaxed text-slate-800">{q.passage}</p>}
+          <h2 className="whitespace-pre-line text-2xl font-bold text-slate-900">{q.prompt}</h2>
           <QuestionVisual visual={q.visual} />
           <details className="rounded-xl bg-sky-50 p-3">
             <summary className="cursor-pointer text-lg font-semibold text-sky-800">💡 Hoe doe je dat?</summary>

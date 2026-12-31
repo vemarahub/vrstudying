@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   if (skillRows.length === 0) return NextResponse.json({ error: "Skill not found" }, { status: 404 });
   const skill = skillRows[0] as { id: string; name_nl: string; domain_id: string };
 
-  const q = buildQuestion(skill, payload.level, payload.seed);
+  const q = buildQuestion(skill, payload.level, payload.seed, payload.item);
   const correct = isCorrect(q, answer);
 
   // A wrong first try is not recorded: the child gets a second chance. Only the final result counts.

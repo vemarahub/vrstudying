@@ -7,7 +7,7 @@
 //
 // Needs Node >= 22.18 (runs the TypeScript catalog directly).
 import { neon } from "@neondatabase/serverless";
-import { GROEP4_REKENEN } from "../packages/curriculum/src/groep4.ts";
+import { ALL_GROEP4, NEDERLANDS_DOMAINS } from "../packages/curriculum/src/groep4.ts";
 
 const dry = process.argv.includes("--dry-run");
 if (!process.env.DATABASE_URL) {
@@ -20,11 +20,11 @@ const [{ data_type: idType }] = await sql`
   SELECT data_type FROM information_schema.columns
   WHERE table_schema = 'public' AND table_name = 'skill' AND column_name = 'id'`;
 const domains = new Set((await sql`SELECT id FROM domain`).map((d) => d.id));
-const existing = await sql`SELECT id, name_nl, description_en, why_it_matters_en, home_tip_en FROM skill WHERE groep = 4`;
+const existing = await sql`SELECT id, domain_id, name_nl, description_en, why_it_matters_en, home_tip_en FROM skill WHERE groep = 4`;
 const taken = new Set();
 
-for (const c of GROEP4_REKENEN) {
-  const hit = existing.find((e) => !taken.has(e.id) && c.match_nl.some((m) => e.name_nl.toLowerCase().includes(m)));
+for (const c of ALL_GROEP4) {
+  const hit = existing.find((e) => !taken.has(e.id) && NEDERLANDS_DOMAINS.includes(e.domain_id) === NEDERLANDS_DOMAINS.includes(c.domain_id) && c.match_nl.some((m) => e.name_nl.toLowerCase().includes(m)));
   if (hit) {
     taken.add(hit.id);
     const fill = {

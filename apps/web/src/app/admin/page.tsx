@@ -40,6 +40,10 @@ export default async function AdminPage() {
         <Link href="/" className="text-slate-500 hover:text-blue-600 underline underline-offset-4">← Home</Link>
       </div>
 
+      <Link href="/admin/content" className="block rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 font-semibold text-amber-900 hover:bg-amber-100">
+        📝 Review spelling, reading and vocabulary items →
+      </Link>
+
       <section className="space-y-4">
         <h2 className="text-2xl font-bold text-slate-800">Invite codes</h2>
         <form action={createInvite} className="flex flex-wrap items-end gap-3 p-4 rounded-2xl border border-slate-200 bg-white">

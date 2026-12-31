@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useCallback, Suspense } from "react";
 import type { Visual } from "@vrstudying/engine";
 import { QuestionVisual } from "@/components/QuestionVisual";
+import { SpeakButton } from "@/components/SpeakButton";
 
 interface QuestionItem {
   token: string;
@@ -14,7 +15,9 @@ interface QuestionItem {
   emoji?: string;
   level: number;
   prompt: string;
-  input: "choice" | "number";
+  passage?: string;
+  audio?: string;
+  input: "choice" | "number" | "text";
   options?: string[];
   hints: string[];
   visual?: Visual;
@@ -276,7 +279,14 @@ function QuizContent() {
       </div>
 
       <div className="w-full max-w-lg flex-1 flex flex-col items-center justify-center gap-5">
-        <h2 className="text-3xl font-bold text-slate-900 text-center leading-snug">{item.prompt}</h2>
+        {item.passage && (
+          <div className="w-full space-y-3 rounded-2xl border-2 border-indigo-100 bg-indigo-50/50 p-4">
+            <p className="text-xl leading-relaxed text-slate-900">{item.passage}</p>
+            <SpeakButton text={item.passage} label="Lees voor" />
+          </div>
+        )}
+        <h2 className={`whitespace-pre-line text-center font-bold leading-snug text-slate-900 ${item.passage ? "text-2xl" : "text-3xl"}`}>{item.prompt}</h2>
+        {item.audio && !item.passage && <SpeakButton text={item.audio} label="Luister" />}
 
         <QuestionVisual visual={item.visual} />
 
@@ -310,6 +320,33 @@ function QuizContent() {
               );
             })}
           </div>
+        ) : item.input === "text" ? (
+          <form
+            className="w-full max-w-sm space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit(typed);
+            }}
+          >
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              disabled={answered || busy}
+              autoFocus
+              autoCapitalize="none"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={40}
+              aria-label="Typ het woord"
+              className={`w-full rounded-2xl border-2 bg-white px-4 py-4 text-center text-3xl font-bold ${answered ? (feedback.correct ? "border-emerald-500 text-emerald-700" : "border-red-400 text-red-600") : "border-blue-300 text-slate-900"}`}
+            />
+            {!answered && (
+              <button type="submit" disabled={busy || !typed.trim()} className="w-full rounded-2xl bg-blue-600 py-4 text-xl font-bold text-white shadow-md disabled:opacity-50">
+                Controleer
+              </button>
+            )}
+          </form>
         ) : (
           <div className="w-full max-w-xs space-y-3">
             <div className={`rounded-2xl border-2 bg-white px-4 py-3 text-center text-4xl font-bold tracking-wider min-h-16 ${answered ? (feedback.correct ? "border-emerald-500 text-emerald-700" : "border-red-400 text-red-600") : "border-blue-300 text-slate-900"}`}>

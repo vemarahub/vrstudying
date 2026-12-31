@@ -30,8 +30,12 @@ export function generateQuestion(skillKey: string, level: Level, seed: number): 
   return { skillKey, level, ...gen(makeRandom(seed), level) };
 }
 
-/** Typed answers tolerate spaces and a decimal comma; choices must match exactly. */
+/** Choices must match exactly (capitals matter for spelling). Typed answers ignore case and spaces. */
 export function isCorrect(q: Pick<Question, "answer" | "input">, given: string): boolean {
-  const clean = (s: string) => s.trim().toLowerCase().replace(",", ".");
+  if (q.input === "choice") return given === q.answer;
+  const clean = (s: string) => {
+    const t = s.trim().toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, " ");
+    return q.input === "number" ? t.replace(",", ".") : t;
+  };
   return clean(given) === clean(q.answer);
 }

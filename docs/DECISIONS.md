@@ -18,3 +18,7 @@
 | 2026-12-31 | Three levels per topic, chosen from the child's history; level 3 is typed, not multiple choice | Gentle start, real challenge once ready, no guessing at the top level |
 | 2026-12-31 | A wrong first try is not recorded; the second try is final | Children learn from retrying without hurting their mastery score |
 | 2026-12-31 | Groep 4 rekenen catalog lives in packages/curriculum (groep4.ts); skills are matched to generators by Dutch name until the DB has stable keys | Works with the existing database without a destructive migration |
+| 2026-12-31 | Spelling, reading and vocabulary come from a content bank in packages/engine/src/content with stable item ids; children only see items approved on /admin/content (table content_review) | CLAUDE.md requires adult approval of language items; AI-drafted items stay hidden until reviewed |
+| 2026-12-31 | A topic with no approved bank item keeps using the older generators | Deploying does not change what the child sees until content is approved |
+| 2026-12-31 | Dictation and read-aloud use the browser's Dutch speech (speechSynthesis) | No audio files, no data leaves the device |
+| 2026-12-31 | Weekly coach report per child at /parent/report | Parents get focus areas, strengths, next topics and a short coaching guide |

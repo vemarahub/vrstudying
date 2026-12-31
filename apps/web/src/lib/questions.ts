@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { generateQuestion as engineQuestion, type Level, type Visual } from "@vrstudying/engine";
-import { skillKeyFromName } from "@vrstudying/curriculum";
-import { generateLegacyQuestion } from "@/lib/legacyQuestions";
+import { generateQuestion as engineQuestion, bankQuestion, BANK_KIND, pickBankItem, makeRandom, type Level, type Visual } from "@vrstudying/engine";
+import { skillKeyFromName, GROEP4_REKENEN } from "@vrstudying/curriculum";
 
-const NL_DOMAINS = new Set(["spelling", "lezen", "woordenschat"]);
+const ENGINE_KEYS = new Set(GROEP4_REKENEN.map((s) => s.key));
+import { generateLegacyQuestion } from "@/lib/legacyQuestions";
 
 export interface SkillRef {
   id: string;
@@ -13,23 +13,46 @@ export interface SkillRef {
 
 export interface BuiltQuestion {
   prompt: string;
-  input: "choice" | "number";
+  input: "choice" | "number" | "text";
   options?: string[];
   answer: string;
   hints: string[];
   explanation: string;
   visual?: Visual;
+  passage?: string;
+  audio?: string;
   level: Level;
   skillKey: string | null;
 }
 
-/** Engine key for a skill, or null when it still uses the older generators. */
-export function engineKeyFor(skill: SkillRef): string | null {
-  if (NL_DOMAINS.has(skill.domain_id)) return null;
-  return skillKeyFromName(skill.name_nl);
+/** Catalog key for a skill row (null when it has no catalog entry). */
+export function catalogKeyFor(skill: SkillRef): string | null {
+  return skillKeyFromName(skill.name_nl, skill.domain_id);
 }
 
-export function buildQuestion(skill: SkillRef, level: Level, seed: number): BuiltQuestion {
+/** Key of a rekenen skill that the question engine can generate. */
+export function engineKeyFor(skill: SkillRef): string | null {
+  const key = catalogKeyFor(skill);
+  return key && !(key in BANK_KIND) && ENGINE_KEYS.has(key) ? key : null;
+}
+
+/** Key of a spelling, reading or vocabulary skill backed by a reviewed content bank. */
+export function bankKeyFor(skill: SkillRef): string | null {
+  const key = catalogKeyFor(skill);
+  return key && key in BANK_KIND ? key : null;
+}
+
+/** An approved bank item for this skill, or null (then the older generators are used). */
+export function chooseBankItem(skill: SkillRef, level: Level, approved: ReadonlySet<string>): string | null {
+  const key = bankKeyFor(skill);
+  return key ? pickBankItem(key, approved, level, makeRandom(Math.floor(Math.random() * 2 ** 31))) : null;
+}
+
+export function buildQuestion(skill: SkillRef, level: Level, seed: number, itemId?: string | null): BuiltQuestion {
+  if (itemId) {
+    const q = bankQuestion(itemId, level, seed);
+    return { ...q, skillKey: q.skillKey };
+  }
   const key = engineKeyFor(skill);
   if (key) {
     const q = engineQuestion(key, level, seed);
@@ -62,6 +85,7 @@ export function levelFor(total: number, correct: number): Level {
 export interface TokenPayload {
   sid: string; // skill id
   seed: number;
+  item?: string;
   level: Level;
   child: string;
   session: string;

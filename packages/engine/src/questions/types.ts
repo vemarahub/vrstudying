@@ -13,7 +13,7 @@ export interface Question {
   level: Level;
   /** Dutch, shown to the child. */
   prompt: string;
-  input: "choice" | "number";
+  input: "choice" | "number" | "text";
   options?: string[];
   answer: string;
   /** Shown one at a time when the child asks for help, from small nudge to full strategy. */
@@ -21,6 +21,10 @@ export interface Question {
   /** Dutch, shown after answering. */
   explanation: string;
   visual?: Visual;
+  /** Text the child reads before answering (reading comprehension). */
+  passage?: string;
+  /** Text for the browser to read aloud (dictation, listening). */
+  audio?: string;
 }
 
 export type Draft = Omit<Question, "skillKey" | "level">;

@@ -1,9 +1,9 @@
 import { getDb } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { apiViewer, getOwnedChild } from "@/lib/session";
-import { buildQuestion, engineKeyFor, levelFor, signToken } from "@/lib/questions";
+import { buildQuestion, engineKeyFor, chooseBankItem, levelFor, signToken } from "@/lib/questions";
 import type { Level } from "@vrstudying/engine";
-import { GROEP4_REKENEN } from "@vrstudying/curriculum";
+import { ALL_GROEP4 } from "@vrstudying/curriculum";
 
 const TOKEN_TTL_MS = 6 * 60 * 60 * 1000;
 
@@ -52,7 +52,8 @@ export async function POST(request: Request) {
   const [{ id: sessionId }] = await sql`INSERT INTO session (child_id) VALUES (${child.id}) RETURNING id`;
 
   const target = 10;
-  const emojiByKey = new Map(GROEP4_REKENEN.map((s) => [s.key, s.emoji]));
+  const emojiByKey = new Map(ALL_GROEP4.map((s) => [s.key, s.emoji]));
+  const approved = new Set((await sql`SELECT item_id FROM content_review`).map((r) => r.item_id as string));
   const items: Array<Record<string, unknown>> = [];
   const seen = new Set<string>();
   const order = shuffled(pool);
@@ -64,19 +65,22 @@ export async function POST(request: Request) {
     const m = masteryBySkill.get(skill.id);
     const level: Level = boss ? 3 : levelFor(Number(m?.total_attempts ?? 0), Number(m?.correct_attempts ?? 0));
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const q = buildQuestion(skill, level, seed);
-    const sig = JSON.stringify([q.prompt, q.visual]);
+    const itemId = chooseBankItem(skill, level, approved);
+    const q = buildQuestion(skill, level, seed, itemId);
+    const sig = JSON.stringify([q.prompt, q.visual, q.passage, q.answer]);
     if (seen.has(sig)) continue;
     seen.add(sig);
 
     items.push({
-      token: signToken({ sid: skill.id, seed, level, child: child.id, session: sessionId, exp: Date.now() + TOKEN_TTL_MS }),
+      token: signToken({ sid: skill.id, seed, level, ...(itemId ? { item: itemId } : {}), child: child.id, session: sessionId, exp: Date.now() + TOKEN_TTL_MS }),
       skill_id: skill.id,
       skill_name: skill.name_nl,
       domain_name: skill.domain_name_nl,
       emoji: q.skillKey ? emojiByKey.get(q.skillKey) : undefined,
       level,
       prompt: q.prompt,
+      passage: q.passage,
+      audio: q.audio,
       input: q.input,
       options: q.options,
       hints: q.hints,

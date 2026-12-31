@@ -6,7 +6,7 @@ import { requireViewer, getOwnedChild } from "@/lib/session";
 import { getStreak } from "@/lib/progress";
 import { levelFor } from "@/lib/questions";
 import { stickerInfo } from "@/lib/stickers";
-import { GROEP4_REKENEN, skillKeyFromName } from "@vrstudying/curriculum";
+import { ALL_GROEP4, skillKeyFromName } from "@vrstudying/curriculum";
 
 export const instant = false;
 
@@ -75,7 +75,7 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
   const masteryMap = new Map(mastery.map((m) => [m.skill_id, m]));
   const { streak } = await getStreak(sql, childId);
   const stickers = await sql`SELECT sticker_key FROM sticker WHERE child_id = ${childId} ORDER BY earned_at DESC`;
-  const topicEmoji = (k: string) => GROEP4_REKENEN.find((x) => x.key === k)?.emoji;
+  const topicEmoji = (k: string) => ALL_GROEP4.find((x) => x.key === k)?.emoji;
 
   const bySubject: Record<string, typeof skills> = {};
   for (const skill of skills) {
@@ -147,8 +147,8 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
           <div className="grid gap-4">
             {subjectSkills.map((skill) => {
               const baseDisplay = getDisplay(skill.name_nl, skill.domain_id);
-              const catKey = ["spelling", "lezen", "woordenschat"].includes(skill.domain_id) ? null : skillKeyFromName(skill.name_nl);
-              const cat = GROEP4_REKENEN.find((x) => x.key === catKey);
+              const catKey = skillKeyFromName(skill.name_nl, skill.domain_id);
+              const cat = ALL_GROEP4.find((x) => x.key === catKey);
               const display = cat ? { ...baseDisplay, emoji: cat.emoji } : baseDisplay;
               const m = masteryMap.get(skill.id);
               const pct = m && m.total_attempts > 0

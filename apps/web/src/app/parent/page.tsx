@@ -129,6 +129,9 @@ export default async function ParentPage(props: { searchParams: Promise<{ groep?
                       {notStarted} not started
                     </span>
                   </div>
+                  <Link href={`/parent/report?child=${child.id}`} className="inline-block text-sm font-semibold text-blue-700 underline underline-offset-4">
+                    Weekly coach report →
+                  </Link>
                   <p className="text-sm text-slate-600">
                     🔥 {streaks.get(child.id as string) ?? 0}-day streak · ⭐ {stickerCounts.find((x) => x.child_id === child.id)?.n ?? 0} stickers
                   </p>

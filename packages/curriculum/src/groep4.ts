@@ -101,8 +101,90 @@ export const GROEP4_REKENEN: CatalogSkill[] = [
     home_tip_en: "Make a tally table of the cars you see by colour." },
 ];
 
-export function skillKeyFromName(nameNl: string): string | null {
+const nl = { ...base, source: "LOWAN leerlijnen groep 3-8; SLO leerstoflijnen taalverzorging" } as const;
+
+/** Groep 4 Nederlands: spelling, reading, vocabulary. Spelling topic split between groep 3 and 4 is an estimate. */
+export const GROEP4_NEDERLANDS: CatalogSkill[] = [
+  { ...nl, key: "klanken", domain_id: "spelling", sort_order: 210, emoji: "🔤", match_nl: ["korte en lange"],
+    name_nl: "Korte en lange klanken", name_en: "Short and long vowel sounds",
+    description_en: "Spelling words with a short or long vowel: bakker (double consonant) versus water (single).",
+    why_it_matters_en: "This rule decides how most Dutch words are spelled, so it comes up everywhere.",
+    home_tip_en: "Clap the syllables of a word together, then ask: short or long sound? Short means a double consonant." },
+  { ...nl, key: "eer_oor_eur", domain_id: "spelling", sort_order: 220, emoji: "👂", match_nl: ["-eer", "eer, -oor"],
+    name_nl: "-eer, -oor en -eur", name_en: "Words ending in -eer, -oor, -eur",
+    description_en: "Spell words like deur, kleur, oor and beer.",
+    why_it_matters_en: "These sounds are easy to mix up. They are learned as word pictures.",
+    home_tip_en: "Make a small collection of deur, kleur, geur on the fridge and test a word each day." },
+  { ...nl, key: "aai_ooi_oei", domain_id: "spelling", sort_order: 230, emoji: "🦈", match_nl: ["-aai", "aai, -ooi"],
+    name_nl: "-aai, -ooi en -oei", name_en: "Words with aai, ooi, oei",
+    description_en: "Words like haai, mooi, boei, always ending with an i.",
+    why_it_matters_en: "Children often write a j or y at the end. The rule is: always i.",
+    home_tip_en: "Look for these words in picture books and spot the i at the end." },
+  { ...nl, key: "ei_ij", domain_id: "spelling", sort_order: 240, emoji: "🚆", match_nl: ["ei en ij"],
+    name_nl: "ei en ij", name_en: "ei and ij",
+    description_en: "Learn which words are spelled with ei (trein) and which with ij (tijd).",
+    why_it_matters_en: "ei and ij sound identical, so this needs memory, not a rule.",
+    home_tip_en: "Keep a family list: ei-words on the left, ij-words on the right, add a new word each day." },
+  { ...nl, key: "d_t", domain_id: "spelling", sort_order: 250, emoji: "🐕", match_nl: ["-d en -t", "d en t"],
+    name_nl: "-d en -t aan het eind", name_en: "Final d or t",
+    description_en: "Hond or hont? Make the word longer (honden) to hear the d.",
+    why_it_matters_en: "This 'make it longer' trick is the same one used later for verbs.",
+    home_tip_en: "When your child writes a word, ask: 'Say it with more than one. Do you hear a d or a t?'" },
+  { ...nl, key: "verkleinwoorden", domain_id: "spelling", sort_order: 260, emoji: "🐣", match_nl: ["verkleinwoord"],
+    name_nl: "Verkleinwoorden", name_en: "Diminutives",
+    description_en: "Making words small with -je, -tje, -pje and -etje.",
+    why_it_matters_en: "Dutch uses diminutives all the time, in speech and in writing.",
+    home_tip_en: "Play 'make it tiny': huis becomes huisje, boom becomes boompje." },
+  { ...nl, key: "open_gesloten", domain_id: "spelling", sort_order: 270, emoji: "🧩", match_nl: ["open en gesloten"],
+    name_nl: "Open en gesloten lettergrepen", name_en: "Open and closed syllables",
+    description_en: "Splitting words into syllables to know when a consonant doubles.",
+    why_it_matters_en: "Closed syllables explain double consonants.",
+    home_tip_en: "Tap out the syllables on the table and say if each one ends in a vowel or a consonant." },
+  { ...nl, key: "meervouden", domain_id: "spelling", sort_order: 280, emoji: "👥", match_nl: ["meervoud"],
+    name_nl: "Meervouden", name_en: "Plurals",
+    description_en: "Plural with -en, -s or 's (boeken, tafels, foto's).",
+    why_it_matters_en: "Plurals are used in almost every sentence.",
+    home_tip_en: "Point at things in the room and say the plural out loud, then write one." },
+  { ...nl, key: "samengestelde", domain_id: "spelling", sort_order: 290, emoji: "🧱", match_nl: ["samengestelde"],
+    name_nl: "Samengestelde woorden", name_en: "Compound words",
+    description_en: "Two words written as one: fiets + band = fietsband.",
+    why_it_matters_en: "Dutch builds long words from short ones. English speakers often add a space by mistake.",
+    home_tip_en: "Build funny compound words together and then check if they exist." },
+  { ...nl, key: "au_ou_ui_eu", domain_id: "spelling", sort_order: 300, emoji: "🏠", match_nl: ["au, ou", "au en ou"],
+    name_nl: "au/ou, ui en eu", name_en: "au/ou, ui and eu",
+    description_en: "Spelling words with au or ou, ui and eu.",
+    why_it_matters_en: "au and ou sound the same, so the word picture has to be learned.",
+    home_tip_en: "Read a short text together and circle every au, ou, ui and eu." },
+  { ...nl, key: "hoofdletter_punt", domain_id: "spelling", sort_order: 310, emoji: "✍️", match_nl: ["hoofdletter"],
+    name_nl: "Hoofdletters en leestekens", name_en: "Capitals and punctuation",
+    description_en: "A sentence starts with a capital and ends with a full stop, question mark or exclamation mark. Names get capitals.",
+    why_it_matters_en: "Good habits in writing start here.",
+    home_tip_en: "When your child writes a note, ask them to check the first letter and the last sign." },
+  { ...nl, key: "begrijpend_lezen", domain_id: "lezen", sort_order: 400, emoji: "📖", match_nl: ["begrijpend", "lezen"],
+    name_nl: "Begrijpend lezen", name_en: "Reading comprehension",
+    description_en: "Read a short text and answer questions: what does it say, what can you work out, what does a word mean.",
+    why_it_matters_en: "Reading comprehension is a major part of the CITO test and helps in every subject.",
+    home_tip_en: "Read together for 10 minutes. Ask: 'What happened first? Why did they do that? How do they feel?'" },
+  { ...nl, key: "woordenschat", domain_id: "woordenschat", sort_order: 500, emoji: "📚", match_nl: ["woordenschat"],
+    name_nl: "Woordenschat", name_en: "Vocabulary",
+    description_en: "Word meanings, opposites, synonyms and word groups.",
+    why_it_matters_en: "A big vocabulary makes reading easier and is the best help for expat children.",
+    home_tip_en: "Learn three new Dutch words a day from a book or a sign, and use each one in a sentence." },
+];
+
+export const NEDERLANDS_DOMAINS = ["spelling", "lezen", "woordenschat"];
+const DOMAIN_DEFAULT: Record<string, string> = { lezen: "begrijpend_lezen", woordenschat: "woordenschat" };
+
+export const ALL_GROEP4 = [...GROEP4_REKENEN, ...GROEP4_NEDERLANDS];
+
+/** Catalog key for a skill row. Rekenen and Nederlands are matched separately so names cannot clash. */
+export function skillKeyFromName(nameNl: string, domainId?: string): string | null {
   const n = nameNl.toLowerCase();
+  const isNl = domainId !== undefined && NEDERLANDS_DOMAINS.includes(domainId);
+  if (domainId !== undefined && isNl) {
+    const hit = GROEP4_NEDERLANDS.find((s) => s.domain_id === domainId && s.match_nl.some((m) => n.includes(m)));
+    return hit?.key ?? DOMAIN_DEFAULT[domainId] ?? null;
+  }
   const hit = GROEP4_REKENEN.find((s) => s.match_nl.some((m) => n.includes(m)));
   return hit?.key ?? null;
 }
