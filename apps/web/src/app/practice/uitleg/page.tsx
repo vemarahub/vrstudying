@@ -38,6 +38,16 @@ export default async function UitlegPage(props: { searchParams: Promise<{ child?
     if (itemId) seenIds.add(itemId);
     examples.push(buildQuestion(skill, 1, base + i * 7919, itemId));
   }
+  // Fall back to legacy-generated examples when no bank items are approved yet.
+  if (examples.length === 0) {
+    const seen = new Set<string>();
+    for (let i = 0; i < 20 && examples.length < 3; i++) {
+      const q = buildQuestion(skill, 1, base + i * 7919);
+      if (seen.has(q.prompt)) continue;
+      seen.add(q.prompt);
+      examples.push(q);
+    }
+  }
   if (examples.length === 0) redirect(`/practice?child=${child.id}`);
 
   return (

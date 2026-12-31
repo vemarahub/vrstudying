@@ -364,6 +364,12 @@ function generateTabellenQuestion(rand: () => number, skillId: string): { skill_
   const variant = randInt(rand, 0, 2);
   if (variant === 0) {
     const maxVal = Math.max(...values);
+    if (values.filter((v) => v === maxVal).length > 1) {
+      // Tied max — fall through to sum variant to avoid ambiguous answer.
+      const total = values.reduce((s, v) => s + v, 0);
+      const options = shuffleWithCorrect(rand, String(total), uniqueDistractors(rand, total, Math.max(1, total - 5), total + 5, 3));
+      return { skill_id: skillId, question: `${tableStr}. Hoeveel ${picked.nl} hebben ze samen?`, correct_answer: String(total), options, explanation: `${values.join(" + ")} = ${total}`, type: "multiple_choice" };
+    }
     const maxIdx = values.indexOf(maxVal);
     const answer = usedNames[maxIdx];
     const options = shuffleArray(rand, usedNames);
@@ -374,6 +380,12 @@ function generateTabellenQuestion(rand: () => number, skillId: string): { skill_
     return { skill_id: skillId, question: `${tableStr}. Hoeveel ${picked.nl} hebben ze samen?`, correct_answer: String(total), options, explanation: `${values.join(" + ")} = ${total}`, type: "multiple_choice" };
   } else {
     const diff = Math.abs(values[0] - values[1]);
+    if (diff === 0) {
+      // Equal values — fall back to sum variant.
+      const total = values.reduce((s, v) => s + v, 0);
+      const options = shuffleWithCorrect(rand, String(total), uniqueDistractors(rand, total, Math.max(1, total - 5), total + 5, 3));
+      return { skill_id: skillId, question: `${tableStr}. Hoeveel ${picked.nl} hebben ze samen?`, correct_answer: String(total), options, explanation: `${values.join(" + ")} = ${total}`, type: "multiple_choice" };
+    }
     const options = shuffleWithCorrect(rand, String(diff), uniqueDistractors(rand, diff, Math.max(0, diff - 3), diff + 3, 3));
     return { skill_id: skillId, question: `${tableStr}. Hoeveel ${picked.nl} meer heeft ${values[0] >= values[1] ? usedNames[0] : usedNames[1]} dan ${values[0] >= values[1] ? usedNames[1] : usedNames[0]}?`, correct_answer: String(diff), options, explanation: `${Math.max(values[0], values[1])} - ${Math.min(values[0], values[1])} = ${diff}`, type: "multiple_choice" };
   }
