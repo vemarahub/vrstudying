@@ -1,7 +1,11 @@
 import { getDb } from "@/lib/db";
+import { apiViewer, getOwnedChild } from "@/lib/session";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
+  const viewer = await apiViewer();
+  if (viewer instanceof NextResponse) return viewer;
+
   const body = await request.json();
   const { child_id, exam_number = 1 } = body;
   if (!child_id) {
@@ -10,12 +14,11 @@ export async function POST(request: Request) {
 
   const sql = getDb();
 
-  const child = await sql`
-    SELECT id, groep FROM child_profile WHERE id = ${child_id}
-  `;
-  if (child.length === 0) {
+  const owned = await getOwnedChild(child_id, viewer.familyId);
+  if (!owned) {
     return NextResponse.json({ error: "Child not found" }, { status: 404 });
   }
+  const child = [owned];
 
   const skills = await sql`
     SELECT s.id, s.name_nl, s.domain_id, d.name_nl as domain_name_nl

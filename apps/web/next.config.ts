@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  transpilePackages: ["@vrstudying/engine", "@vrstudying/curriculum"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

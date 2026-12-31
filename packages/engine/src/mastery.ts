@@ -1,4 +1,4 @@
-import type { MasteryState } from "./types.js";
+import type { MasteryState } from "./types";
 
 export const MASTERY_CONFIG = {
   mastered_threshold: 0.8,

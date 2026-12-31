@@ -1,14 +1,29 @@
 import { getDb } from "@/lib/db";
+import { apiViewer, getOwnedChild } from "@/lib/session";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
+  const viewer = await apiViewer();
+  if (viewer instanceof NextResponse) return viewer;
+
   const { session_id, child_id, skill_id, answer, correct } = await request.json();
 
   if (!session_id || !child_id || !skill_id || answer === undefined || correct === undefined) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
   }
 
+  if (!(await getOwnedChild(child_id, viewer.familyId))) {
+    return NextResponse.json({ error: "Child not found" }, { status: 404 });
+  }
+
   const sql = getDb();
+
+  const ownSession = await sql`
+    SELECT id FROM session WHERE id = ${session_id} AND child_id = ${child_id}
+  `;
+  if (ownSession.length === 0) {
+    return NextResponse.json({ error: "Session not found" }, { status: 404 });
+  }
 
   // Find or create a placeholder item for generated questions
   let item = await sql`

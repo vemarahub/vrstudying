@@ -1,4 +1,4 @@
-import type { GeneratedItem } from "../types.js";
+import type { GeneratedItem } from "../types";
 
 type SkillSlug =
   | "getallen_tot_100"

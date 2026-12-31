@@ -9,7 +9,10 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@neon/auth": "^0.10.1",
     "@neondatabase/serverless": "^1.2.2",
+    "@vrstudying/curriculum": "*",
+    "@vrstudying/engine": "*",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

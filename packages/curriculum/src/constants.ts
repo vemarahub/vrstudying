@@ -1,4 +1,4 @@
-import type { Subject, Domain } from "./types.js";
+import type { Subject, Domain } from "./types";
 
 export const SUBJECTS: Subject[] = [
   { id: "rekenen", name_nl: "Rekenen", name_en: "Maths" },

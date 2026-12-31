@@ -2,6 +2,11 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { requireViewer, getOwnedChild } from "@/lib/session";
+import { getStreak } from "@/lib/progress";
+import { levelFor } from "@/lib/questions";
+import { stickerInfo } from "@/lib/stickers";
+import { GROEP4_REKENEN, skillKeyFromName } from "@vrstudying/curriculum";
 
 export const instant = false;
 
@@ -47,13 +52,11 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
   const childId = searchParams.child;
   if (!childId) redirect("/");
 
-  const sql = getDb();
+  const viewer = await requireViewer();
+  const child = await getOwnedChild(childId, viewer.familyId);
+  if (!child) redirect("/");
 
-  const childRows = await sql`
-    SELECT id, display_name, groep FROM child_profile WHERE id = ${childId}
-  `;
-  if (childRows.length === 0) redirect("/");
-  const child = childRows[0];
+  const sql = getDb();
 
   const skills = await sql`
     SELECT s.id, s.name_nl, s.domain_id, d.name_nl as domain_name_nl,
@@ -70,6 +73,9 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
     FROM mastery WHERE child_id = ${childId}
   `;
   const masteryMap = new Map(mastery.map((m) => [m.skill_id, m]));
+  const { streak } = await getStreak(sql, childId);
+  const stickers = await sql`SELECT sticker_key FROM sticker WHERE child_id = ${childId} ORDER BY earned_at DESC`;
+  const topicEmoji = (k: string) => GROEP4_REKENEN.find((x) => x.key === k)?.emoji;
 
   const bySubject: Record<string, typeof skills> = {};
   for (const skill of skills) {
@@ -102,6 +108,35 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
         </Link>
       </div>
 
+      {(streak > 0 || stickers.length > 0) && (
+        <section className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-4 space-y-2">
+          {streak > 0 && (
+            <p className="text-lg font-bold text-orange-600">
+              🔥 {streak} {streak === 1 ? "dag" : "dagen"} op rij!
+            </p>
+          )}
+          {stickers.length > 0 && (
+            <div className="flex flex-wrap gap-2 text-4xl" aria-label="Je stickers">
+              {stickers.map((st) => {
+                const info = stickerInfo(st.sticker_key as string, topicEmoji);
+                return <span key={st.sticker_key as string} title={info.label}>{info.emoji}</span>;
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      <Link
+        href={`/practice/quiz?child=${childId}&mode=boss`}
+        className="flex items-center gap-4 rounded-2xl bg-gradient-to-r from-purple-600 to-fuchsia-600 p-5 text-white shadow-md hover:shadow-xl transition active:scale-[0.98]"
+      >
+        <span className="text-5xl">🐉</span>
+        <span>
+          <span className="block text-xl font-bold">Baasronde</span>
+          <span className="block text-sm text-purple-100">10 uitdagende vragen. Versla de draak!</span>
+        </span>
+      </Link>
+
       {sortedSubjects.map(([subject, subjectSkills]) => (
         <section key={subject} className="space-y-4">
           <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
@@ -111,12 +146,21 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
 
           <div className="grid gap-4">
             {subjectSkills.map((skill) => {
-              const display = getDisplay(skill.name_nl, skill.domain_id);
+              const baseDisplay = getDisplay(skill.name_nl, skill.domain_id);
+              const catKey = ["spelling", "lezen", "woordenschat"].includes(skill.domain_id) ? null : skillKeyFromName(skill.name_nl);
+              const cat = GROEP4_REKENEN.find((x) => x.key === catKey);
+              const display = cat ? { ...baseDisplay, emoji: cat.emoji } : baseDisplay;
               const m = masteryMap.get(skill.id);
               const pct = m && m.total_attempts > 0
                 ? Math.round((m.correct_attempts / m.total_attempts) * 100)
                 : null;
               const learnMode = getLearnMode(skill.name_nl);
+              const level = levelFor(Number(m?.total_attempts ?? 0), Number(m?.correct_attempts ?? 0));
+              const learnHref = learnMode
+                ? `/practice/learn?child=${childId}&skill=${skill.id}&mode=${learnMode}`
+                : catKey
+                ? `/practice/uitleg?child=${childId}&skill=${skill.id}`
+                : null;
 
               return (
                 <div
@@ -130,6 +174,11 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
                         <h3 className="font-bold text-lg text-slate-900 leading-tight">
                           {skill.name_nl}
                         </h3>
+                        {catKey && (
+                          <p className="text-xs font-semibold text-slate-500" aria-label={`Niveau ${level} van 3`}>
+                            Niveau {"●".repeat(level)}{"○".repeat(3 - level)}
+                          </p>
+                        )}
                         {pct !== null && (
                           <div className="flex items-center gap-2 mt-1">
                             <div className="w-20 bg-white/60 rounded-full h-2">
@@ -147,9 +196,9 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
                   </div>
 
                   <div className="flex gap-3">
-                    {learnMode && (
+                    {learnHref && (
                       <Link
-                        href={`/practice/learn?child=${childId}&skill=${skill.id}&mode=${learnMode}`}
+                        href={learnHref}
                         className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-white/80 border border-white text-slate-700 font-semibold text-base hover:bg-white hover:shadow-md transition active:scale-[0.97]"
                       >
                         <span className="text-lg">📖</span> Leren

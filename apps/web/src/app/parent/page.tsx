@@ -1,25 +1,38 @@
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import Link from "next/link";
+import { requireViewer } from "@/lib/session";
+import { getStreak } from "@/lib/progress";
 
 export const instant = false;
 
-export default async function ParentPage() {
+export default async function ParentPage(props: { searchParams: Promise<{ groep?: string; lang?: string }> }) {
   await connection();
+  const viewer = await requireViewer();
   const sql = getDb();
+  const query = await props.searchParams;
+  const nl = query.lang === "nl";
 
   const children = await sql`
-    SELECT id, display_name, groep FROM child_profile ORDER BY created_at
+    SELECT id, display_name, groep FROM child_profile
+    WHERE family_id = ${viewer.familyId} ORDER BY created_at
   `;
+  const requested = Number(query.groep);
+  const groep =
+    Number.isInteger(requested) && requested >= 1 && requested <= 8
+      ? requested
+      : children[0]?.groep ?? 4;
+  const langHref = (l: string) => `/parent?groep=${groep}&lang=${l}`;
 
   const skills = await sql`
     SELECT s.id, s.name_en, s.description_en, s.why_it_matters_en, s.home_tip_en,
            s.domain_id, s.groep, s.verified, s.source,
+           s.name_nl, d.name_nl as domain_name_nl, sub.name_nl as subject_name_nl,
            d.name_en as domain_name, sub.name_en as subject_name
     FROM skill s
     JOIN domain d ON d.id = s.domain_id
     JOIN subject sub ON sub.id = d.subject_id
-    WHERE s.groep = 4
+    WHERE s.groep = ${groep}
     ORDER BY sub.name_en, d.name_en, s.sort_order
   `;
 
@@ -42,9 +55,16 @@ export default async function ParentPage() {
     LIMIT 10
   ` : [];
 
+  const stickerCounts = children.length > 0 ? await sql`
+    SELECT child_id, count(*)::int AS n FROM sticker
+    WHERE child_id = ANY(${children.map((c) => c.id)}) GROUP BY child_id
+  ` : [];
+  const streaks = new Map<string, number>();
+  for (const c of children) streaks.set(c.id as string, (await getStreak(sql, c.id as string)).streak);
+
   const bySubject: Record<string, typeof skills> = {};
   for (const skill of skills) {
-    const key = skill.subject_name;
+    const key = nl ? skill.subject_name_nl : skill.subject_name;
     if (!bySubject[key]) bySubject[key] = [];
     bySubject[key].push(skill);
   }
@@ -66,6 +86,16 @@ export default async function ParentPage() {
           ← Back to home
         </Link>
       </div>
+
+      <nav className="flex flex-wrap items-center gap-3 text-base font-medium">
+        <Link href="/parent/children" className="px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition">
+          Manage children
+        </Link>
+        <span className="ml-auto flex gap-1 rounded-xl border border-slate-200 p-1">
+          <Link href={langHref("en")} className={`px-3 py-1 rounded-lg ${!nl ? "bg-slate-800 text-white" : "text-slate-600"}`}>English</Link>
+          <Link href={langHref("nl")} className={`px-3 py-1 rounded-lg ${nl ? "bg-slate-800 text-white" : "text-slate-600"}`}>Nederlands</Link>
+        </span>
+      </nav>
 
       {/* Children overview */}
       {children.length > 0 && (
@@ -99,6 +129,9 @@ export default async function ParentPage() {
                       {notStarted} not started
                     </span>
                   </div>
+                  <p className="text-sm text-slate-600">
+                    🔥 {streaks.get(child.id as string) ?? 0}-day streak · ⭐ {stickerCounts.find((x) => x.child_id === child.id)?.n ?? 0} stickers
+                  </p>
                   {childSessions.length > 0 && (
                     <p className="text-sm text-slate-500">
                       Last session:{" "}
@@ -115,15 +148,31 @@ export default async function ParentPage() {
         </section>
       )}
 
+      {skills.length === 0 && (
+        <p className="text-slate-600">No skills are available for Groep {groep} yet.</p>
+      )}
+
       {/* Curriculum overview */}
       <section className="space-y-8">
         <div>
           <h2 className="text-2xl font-bold text-slate-800">
-            Groep 4 Curriculum
+            Groep {groep} Curriculum
           </h2>
+          <div className="flex flex-wrap gap-2 mt-3">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((g) => (
+              <Link
+                key={g}
+                href={`/parent?groep=${g}&lang=${nl ? "nl" : "en"}`}
+                className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${g === groep ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+              >
+                Groep {g}
+              </Link>
+            ))}
+          </div>
           <p className="text-base text-slate-600 mt-2 leading-relaxed max-w-2xl">
-            What your child learns in Groep 4 of Dutch primary school (basisschool).
-            Groep 4 is roughly equivalent to Year 2 (UK) or 2nd Grade (US), age 7-8.
+            What children learn in Groep {groep} of Dutch primary school (basisschool),
+            typically age {groep + 3}-{groep + 4}. Switch to Nederlands to see the Dutch
+            terms your child hears at school.
           </p>
         </div>
 
@@ -156,10 +205,11 @@ export default async function ParentPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <h4 className="text-lg font-semibold text-slate-900">
-                          {skill.name_en}
+                          {nl ? skill.name_nl : skill.name_en}
+                          {nl && <span className="font-normal text-slate-500"> ({skill.name_en})</span>}
                         </h4>
                         <p className="text-sm font-medium text-slate-500 mt-0.5">
-                          {skill.domain_name}
+                          {nl ? skill.domain_name_nl : skill.domain_name}
                         </p>
                       </div>
                       <span
@@ -215,10 +265,10 @@ export default async function ParentPage() {
         <div className="text-center py-12">
           <p className="text-lg text-slate-600 mb-5">No child profiles yet.</p>
           <Link
-            href="/parent/setup"
+            href="/parent/children"
             className="inline-block bg-blue-600 text-white px-8 py-4 rounded-2xl text-lg font-semibold hover:bg-blue-700 transition shadow-md"
           >
-            Set up first child
+            Add your first child
           </Link>
         </div>
       )}

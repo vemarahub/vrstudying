@@ -1,4 +1,4 @@
-import type { SessionPlan, SessionItem, MasteryState } from "./types.js";
+import type { SessionPlan, SessionItem, MasteryState } from "./types";
 
 interface SkillWithMastery {
   skill_id: string;

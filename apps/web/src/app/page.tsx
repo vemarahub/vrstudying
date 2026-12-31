@@ -1,16 +1,19 @@
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import Link from "next/link";
+import { requireViewer } from "@/lib/session";
+import { AVATARS } from "@/lib/avatars";
+import { SignOutButton } from "@/components/SignOutButton";
 
 export const instant = false;
 
-const AVATARS = ["🦁", "🐱", "🐶", "🦊", "🐰", "🐻", "🐼", "🦄"];
-
 export default async function HomePage() {
   await connection();
+  const viewer = await requireViewer();
   const sql = getDb();
   const children = await sql`
-    SELECT id, display_name, groep, avatar FROM child_profile ORDER BY created_at
+    SELECT id, display_name, groep, avatar FROM child_profile
+    WHERE family_id = ${viewer.familyId} ORDER BY created_at
   `;
 
   return (
@@ -28,10 +31,10 @@ export default async function HomePage() {
             No child profiles yet. Add one to get started.
           </p>
           <Link
-            href="/parent/setup"
+            href="/parent/children"
             className="inline-block bg-blue-600 text-white px-8 py-4 rounded-2xl text-xl font-semibold hover:bg-blue-700 transition shadow-md"
           >
-            Set up first child
+            Add your first child
           </Link>
         </div>
       ) : (
@@ -56,12 +59,17 @@ export default async function HomePage() {
         </div>
       )}
 
-      <Link
-        href="/parent"
-        className="text-base font-medium text-slate-500 hover:text-blue-600 transition underline underline-offset-4"
-      >
-        Parent area →
-      </Link>
+      <div className="flex flex-wrap items-center justify-center gap-6 text-base font-medium text-slate-500">
+        <Link href="/parent" className="hover:text-blue-600 transition underline underline-offset-4">
+          Parent area →
+        </Link>
+        {viewer.isAdmin && (
+          <Link href="/admin" className="hover:text-blue-600 transition underline underline-offset-4">
+            Admin
+          </Link>
+        )}
+        <SignOutButton className="hover:text-blue-600 transition underline underline-offset-4" />
+      </div>
     </main>
   );
 }
