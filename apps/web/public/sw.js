@@ -1,25 +1,21 @@
-const CACHE_NAME = "vrstudying-v1";
-const PRECACHE = ["/", "/manifest.json"];
+// Minimal service worker: makes the app installable and shows a friendly page when offline.
+// It never caches pages or API responses, because they contain a child's progress.
+const CACHE = "vrstudying-v2";
+const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE))
-  );
+  e.waitUntil(caches.open(CACHE).then((c) => c.add(OFFLINE_URL)));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
-  e.respondWith(
-    fetch(e.request).catch(() => caches.match(e.request))
-  );
+  if (e.request.mode !== "navigate") return;
+  e.respondWith(fetch(e.request).catch(() => caches.match(OFFLINE_URL)));
 });

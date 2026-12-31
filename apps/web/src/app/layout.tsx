@@ -16,6 +16,7 @@ export const metadata: Metadata = {
   title: "VRStudying",
   description: "Dutch basisschool practice app",
   manifest: "/manifest.json",
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

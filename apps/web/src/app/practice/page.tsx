@@ -3,6 +3,9 @@ import { getDb } from "@/lib/db";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireViewer, getOwnedChild } from "@/lib/session";
+import { AVATARS } from "@/lib/avatars";
+import { TopicMap, type MapSubject } from "@/components/TopicMap";
+import { Mascot } from "@/components/Mascot";
 import { getStreak } from "@/lib/progress";
 import { levelFor } from "@/lib/questions";
 import { stickerInfo } from "@/lib/stickers";
@@ -90,14 +93,43 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
     ([a], [b]) => (subjectOrder.indexOf(a) === -1 ? 99 : subjectOrder.indexOf(a)) - (subjectOrder.indexOf(b) === -1 ? 99 : subjectOrder.indexOf(b)),
   );
 
+  const mapSubjects: MapSubject[] = sortedSubjects.map(([subject, subjectSkills]) => ({
+    title: subject,
+    emoji: subjectEmoji[subject] || "📚",
+    nodes: subjectSkills.map((skill) => {
+      const baseDisplay = getDisplay(skill.name_nl, skill.domain_id);
+      const catKey = skillKeyFromName(skill.name_nl, skill.domain_id);
+      const cat = ALL_GROEP4.find((x) => x.key === catKey);
+      const m = masteryMap.get(skill.id);
+      const total = Number(m?.total_attempts ?? 0);
+      const learnMode = getLearnMode(skill.name_nl);
+      return {
+        id: skill.id as string,
+        name: skill.name_nl as string,
+        emoji: cat?.emoji ?? baseDisplay.emoji,
+        bg: baseDisplay.bg,
+        border: baseDisplay.border,
+        pct: total > 0 ? Math.round((Number(m!.correct_attempts) / total) * 100) : null,
+        mastered: m?.status === "mastered",
+        level: catKey ? levelFor(total, Number(m?.correct_attempts ?? 0)) : null,
+        learnHref: learnMode
+          ? `/practice/learn?child=${childId}&skill=${skill.id}&mode=${learnMode}`
+          : catKey
+          ? `/practice/uitleg?child=${childId}&skill=${skill.id}`
+          : null,
+        practiceHref: `/practice/quiz?child=${childId}&skill=${skill.id}`,
+      };
+    }),
+  }));
+
   return (
-    <main className="max-w-lg mx-auto px-5 py-8 space-y-8">
+    <main className="max-w-3xl mx-auto px-5 py-8 space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">
-            Hoi {child.display_name}!
+          <h1 className="text-4xl font-extrabold text-slate-900">
+            {AVATARS[parseInt(child.avatar) || 0]} Hoi {child.display_name}!
           </h1>
-          <p className="text-lg text-slate-600 mt-1">Wat wil je oefenen?</p>
+          <p className="text-lg text-slate-600 mt-1">Kies een plek op de kaart!</p>
         </div>
         <Link
           href="/"
@@ -107,6 +139,11 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
           🏠
         </Link>
       </div>
+
+      <Mascot
+        mood={streak > 0 ? "happy" : "idle"}
+        message={streak > 1 ? `Wat goed! ${streak} dagen op rij. Doe je er vandaag weer een?` : "Hoi! Ik ben Uli. Zullen we samen oefenen?"}
+      />
 
       {(streak > 0 || stickers.length > 0) && (
         <section className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-4 space-y-2">
@@ -137,86 +174,7 @@ export default async function TopicPickerPage(props: { searchParams: Promise<{ c
         </span>
       </Link>
 
-      {sortedSubjects.map(([subject, subjectSkills]) => (
-        <section key={subject} className="space-y-4">
-          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-            <span className="text-2xl">{subjectEmoji[subject] || "📚"}</span>
-            {subject}
-          </h2>
-
-          <div className="grid gap-4">
-            {subjectSkills.map((skill) => {
-              const baseDisplay = getDisplay(skill.name_nl, skill.domain_id);
-              const catKey = skillKeyFromName(skill.name_nl, skill.domain_id);
-              const cat = ALL_GROEP4.find((x) => x.key === catKey);
-              const display = cat ? { ...baseDisplay, emoji: cat.emoji } : baseDisplay;
-              const m = masteryMap.get(skill.id);
-              const pct = m && m.total_attempts > 0
-                ? Math.round((m.correct_attempts / m.total_attempts) * 100)
-                : null;
-              const learnMode = getLearnMode(skill.name_nl);
-              const level = levelFor(Number(m?.total_attempts ?? 0), Number(m?.correct_attempts ?? 0));
-              const learnHref = learnMode
-                ? `/practice/learn?child=${childId}&skill=${skill.id}&mode=${learnMode}`
-                : catKey
-                ? `/practice/uitleg?child=${childId}&skill=${skill.id}`
-                : null;
-
-              return (
-                <div
-                  key={skill.id}
-                  className={`${display.bg} ${display.border} border-2 rounded-2xl p-5 space-y-3`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <span className="text-3xl">{display.emoji}</span>
-                      <div>
-                        <h3 className="font-bold text-lg text-slate-900 leading-tight">
-                          {skill.name_nl}
-                        </h3>
-                        {catKey && (
-                          <p className="text-xs font-semibold text-slate-500" aria-label={`Niveau ${level} van 3`}>
-                            Niveau {"●".repeat(level)}{"○".repeat(3 - level)}
-                          </p>
-                        )}
-                        {pct !== null && (
-                          <div className="flex items-center gap-2 mt-1">
-                            <div className="w-20 bg-white/60 rounded-full h-2">
-                              <div
-                                className="h-2 rounded-full bg-emerald-400 transition-all"
-                                style={{ width: `${Math.min(pct, 100)}%` }}
-                              />
-                            </div>
-                            <span className="text-xs font-medium text-slate-500">{pct}%</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    {m?.status === "mastered" && <span className="text-2xl">⭐</span>}
-                  </div>
-
-                  <div className="flex gap-3">
-                    {learnHref && (
-                      <Link
-                        href={learnHref}
-                        className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-white/80 border border-white text-slate-700 font-semibold text-base hover:bg-white hover:shadow-md transition active:scale-[0.97]"
-                      >
-                        <span className="text-lg">📖</span> Leren
-                      </Link>
-                    )}
-                    <Link
-                      href={`/practice/quiz?child=${childId}&skill=${skill.id}`}
-                      className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-white/80 border border-white text-slate-700 font-semibold text-base hover:bg-white hover:shadow-md transition active:scale-[0.97]"
-                    >
-                      <span className="text-lg">⭐</span> Oefenen
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      <TopicMap subjects={mapSubjects} />
 
       {/* CITO Oefentoets */}
       <section className="space-y-4">

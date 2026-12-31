@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef } from "react";
 
 interface Round {
   target: number;
@@ -70,8 +70,7 @@ export default function NumberLineWidget({ onComplete }: Props) {
   const numToX = (n: number) => lineLeft + (n / 100) * lineLen;
   const xToNum = (x: number) => Math.round(Math.max(0, Math.min(100, ((x - lineLeft) / lineLen) * 100)));
 
-  const handlePointer = useCallback(
-    (e: React.PointerEvent<SVGSVGElement>) => {
+  const handlePointer = (e: React.PointerEvent<SVGSVGElement>) => {
       if (answered) return;
       const svg = e.currentTarget;
       const rect = svg.getBoundingClientRect();
@@ -88,9 +87,7 @@ export default function NumberLineWidget({ onComplete }: Props) {
       } else {
         setStreak(0);
       }
-    },
-    [answered, round.target],
-  );
+  };
 
   function handleNext() {
     if (idx + 1 >= rounds.length) {

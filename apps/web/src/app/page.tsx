@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireViewer } from "@/lib/session";
 import { AVATARS } from "@/lib/avatars";
 import { SignOutButton } from "@/components/SignOutButton";
+import { InstallPrompt } from "@/components/InstallPrompt";
 
 export const instant = false;
 
@@ -19,10 +20,10 @@ export default async function HomePage() {
   return (
     <main className="flex flex-col items-center justify-center min-h-screen p-8 gap-10">
       <div className="text-center space-y-2">
-        <h1 className="text-5xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-5xl font-extrabold tracking-tight bg-gradient-to-r from-blue-600 to-fuchsia-600 bg-clip-text text-transparent">
           VRStudying
         </h1>
-        <p className="text-xl text-slate-600">Wie ben jij?</p>
+        <p className="text-2xl font-semibold text-slate-700">Wie ben jij?</p>
       </div>
 
       {children.length === 0 ? (
@@ -38,14 +39,14 @@ export default async function HomePage() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-6 max-w-lg w-full">
+        <div className="grid grid-cols-2 gap-6 max-w-2xl w-full sm:grid-cols-3">
           {children.map((child) => (
             <Link
               key={child.id}
               href={`/practice?child=${child.id}`}
-              className="flex flex-col items-center gap-3 p-8 rounded-2xl border-2 border-slate-200 hover:border-blue-400 hover:shadow-xl transition-all bg-white shadow-sm"
+              className="pop flex flex-col items-center gap-3 p-8 rounded-3xl border-2 border-white bg-white/90 shadow-lg hover:border-blue-400 hover:shadow-2xl hover:-translate-y-1 active:scale-[0.97] transition-all"
             >
-              <span className="text-7xl">
+              <span className="text-8xl">
                 {AVATARS[parseInt(child.avatar) || 0]}
               </span>
               <span className="text-2xl font-bold text-slate-800">
@@ -58,6 +59,8 @@ export default async function HomePage() {
           ))}
         </div>
       )}
+
+      <InstallPrompt />
 
       <div className="flex flex-wrap items-center justify-center gap-6 text-base font-medium text-slate-500">
         <Link href="/parent" className="hover:text-blue-600 transition underline underline-offset-4">

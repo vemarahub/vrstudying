@@ -6,6 +6,10 @@ import { useEffect, useState, useCallback, Suspense } from "react";
 import type { Visual } from "@vrstudying/engine";
 import { QuestionVisual } from "@/components/QuestionVisual";
 import { SpeakButton } from "@/components/SpeakButton";
+import { Confetti } from "@/components/Confetti";
+import { Mascot, type Mood } from "@/components/Mascot";
+import { SoundToggle } from "@/components/SoundToggle";
+import { playSound } from "@/lib/sounds";
 
 interface QuestionItem {
   token: string;
@@ -116,13 +120,18 @@ function QuizContent() {
 
   const finish = useCallback(async () => {
     setFinished(true);
+    playSound("finish");
     try {
       const res = await fetch("/api/session/finish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ child_id: childId, session_id: sessionId, skill_id: skillId, mode }),
       });
-      if (res.ok) setSummary(await res.json());
+      if (res.ok) {
+        const data: Summary = await res.json();
+        setSummary(data);
+        if (data.stickers.length > 0) setTimeout(() => playSound("sticker"), 900);
+      }
     } catch {
       /* the result screen still works without the summary */
     }
@@ -164,7 +173,8 @@ function QuizContent() {
     const stars = summary?.stars ?? (pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0);
     return (
       <main className="flex flex-col items-center justify-center min-h-screen p-8 gap-6">
-        <div className="text-7xl">{boss && pct >= 70 ? "🐉" : pct >= 80 ? "🌟" : pct >= 50 ? "👍" : "💪"}</div>
+        {stars >= 2 && <Confetti />}
+        <div className="text-7xl pop">{boss && pct >= 70 ? "🐉" : pct >= 80 ? "🌟" : pct >= 50 ? "👍" : "💪"}</div>
         <h1 className="text-4xl font-bold text-slate-900">{boss ? (pct >= 70 ? "Baas verslagen!" : "Bijna!") : "Klaar!"}</h1>
         <p className="text-2xl font-semibold text-slate-700">{score} van {items.length} goed</p>
 
@@ -227,6 +237,7 @@ function QuizContent() {
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
       if (data.correct) {
+        playSound("correct");
         setScore((s) => s + 1);
         setStreak((prev) => {
           const next = prev + 1;
@@ -235,6 +246,7 @@ function QuizContent() {
         });
         setFeedback(data);
       } else if (tries === 0) {
+        playSound("wrong");
         setTries(1);
         setStreak(0);
         setWrongPicks((w) => [...w, answer]);
@@ -242,6 +254,7 @@ function QuizContent() {
         setNudge(true);
         setTimeout(() => setNudge(false), 600);
       } else {
+        playSound("wrong");
         setStreak(0);
         setFeedback(data);
       }
@@ -260,14 +273,26 @@ function QuizContent() {
     }
   }
 
+  const mood: Mood = feedback ? (feedback.correct ? "happy" : "oops") : tries === 1 ? "oops" : hintsShown > 0 ? "think" : "idle";
+  const mascotText = feedback
+    ? feedback.correct
+      ? streak >= 3 ? `${streak} goed op rij! Wat ben jij goed!` : PRAISE[index % PRAISE.length]
+      : "Geen zorgen, van fouten leer je!"
+    : tries === 1
+    ? "Bijna! Probeer het nog een keer."
+    : hintsShown > 0
+    ? "Goed bezig. Gebruik de hint!"
+    : "Jij kunt dit! Hint nodig? Tik erop.";
+
   const pad = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"];
 
   return (
     <main className={`flex flex-col items-center min-h-screen p-5 pt-6 ${boss ? "bg-gradient-to-b from-purple-50 to-white" : ""}`}>
-      <div className="w-full max-w-lg mb-4 space-y-2">
+      <div className="w-full max-w-lg landscape:md:max-w-5xl mb-4 space-y-2">
         <div className="flex items-center justify-between text-sm font-medium text-slate-500">
           <span>{boss ? "🐉 Baasronde" : `${item.emoji ?? "📘"} ${item.skill_name}`}</span>
           <span className="flex items-center gap-3">
+            <SoundToggle />
             {streak >= 2 && <span className="text-orange-500 font-bold animate-pulse">🔥 {streak}</span>}
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{LEVEL_LABEL[item.level]}</span>
             <span className="text-slate-700 font-bold">{index + 1} / {items.length}</span>
@@ -278,7 +303,9 @@ function QuizContent() {
         </div>
       </div>
 
-      <div className="w-full max-w-lg flex-1 flex flex-col items-center justify-center gap-5">
+      <div className="w-full max-w-lg landscape:md:max-w-5xl flex-1 flex flex-col landscape:md:grid landscape:md:grid-cols-2 landscape:md:items-center justify-center gap-5 landscape:md:gap-10">
+       <div className="flex flex-col items-center gap-5 w-full">
+        <Mascot mood={mood} message={mascotText} />
         {item.passage && (
           <div className="w-full space-y-3 rounded-2xl border-2 border-indigo-100 bg-indigo-50/50 p-4">
             <p className="text-xl leading-relaxed text-slate-900">{item.passage}</p>
@@ -303,6 +330,8 @@ function QuizContent() {
           </div>
         )}
 
+       </div>
+       <div className="flex flex-col items-center gap-5 w-full">
         {nudge && <p className="text-lg font-bold text-amber-600 animate-pulse">Bijna! Probeer het nog een keer 💪</p>}
 
         {item.input === "choice" ? (
@@ -387,6 +416,7 @@ function QuizContent() {
             </button>
           </>
         )}
+       </div>
       </div>
     </main>
   );
